@@ -1,16 +1,28 @@
-import { useEffect, useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { auth } from './data/firebase'
 import LoginPage from './ui/LoginPage'
 import EventListPage from './ui/EventListPage'
+import EventDetailPage from './ui/EventDetailPage'
+import JoinPage from './ui/JoinPage'
 import './App.css'
+
+/** 로그인하지 않았으면 로그인 화면으로 보내고, 원래 가려던 주소를 함께 넘긴다. */
+function RequireAuth({ user, children }: { user: User | null; children: ReactNode }) {
+  const location = useLocation()
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location }} />
+  }
+  return children
+}
 
 function App() {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   // updateProfile은 user 객체를 제자리에서 바꾸므로, 카운터를 올려 재렌더시킨다.
   const [profileVersion, setProfileVersion] = useState(0)
+  const location = useLocation()
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (u) => {
@@ -24,31 +36,44 @@ function App() {
     return <p className="center-text">불러오는 중…</p>
   }
 
+  // 초대 링크로 들어왔다가 로그인한 경우, 로그인 후 그 링크로 돌아간다.
+  const from = (location.state as { from?: Location } | null)?.from
+  const afterLogin = from ? `${from.pathname}${from.search}` : '/'
+
   return (
     <Routes>
       <Route
         path="/login"
         element={
           user ? (
-            <Navigate to="/" replace />
+            <Navigate to={afterLogin} replace />
           ) : (
-            <LoginPage
-              onProfileUpdated={() => setProfileVersion((v) => v + 1)}
-            />
+            <LoginPage onProfileUpdated={() => setProfileVersion((v) => v + 1)} />
           )
         }
       />
       <Route
         path="/"
         element={
-          user ? (
-            <EventListPage
-              displayName={user.displayName}
-              profileVersion={profileVersion}
-            />
-          ) : (
-            <Navigate to="/login" replace />
-          )
+          <RequireAuth user={user}>
+            <EventListPage displayName={user?.displayName ?? null} profileVersion={profileVersion} />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/events/:eid"
+        element={
+          <RequireAuth user={user}>
+            <EventDetailPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/join/:eid"
+        element={
+          <RequireAuth user={user}>
+            <JoinPage />
+          </RequireAuth>
         }
       />
       <Route path="*" element={<Navigate to="/" replace />} />

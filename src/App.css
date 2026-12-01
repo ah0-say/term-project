@@ -58,3 +58,62 @@
   font-size: 14px;
   margin: 0;
 }
+
+/* 이벤트 목록·상세 */
+.card section {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card h2 {
+  font-size: 17px;
+  margin: 0;
+}
+
+.muted {
+  color: #757575;
+  font-size: 14px;
+  margin: 0;
+}
+
+.event-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.event-list li {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: #e0e0e0;
+  color: #333;
+}
+
+.badge-open {
+  background: #e3f2fd;
+  color: #1565c0;
+}
+
+.badge-settling {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.badge-settled {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
