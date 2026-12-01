@@ -11,7 +11,7 @@
 
 ## 2. Firestore 구조
 - events/{eid}: name, ownerId, inviteCode, status(open, settling, settled), pendingCount(숫자, 기본 0), settlementMode(pairwise, reduced), lastConfirmedTransferId(문자열 또는 null), createdAt, settledAt
-- events/{eid}/members/{uid}: displayName, role(owner, member), inviteCode(가입 시 제출한 값), joinedAt
+- events/{eid}/members/{uid}: uid(내 이벤트 목록 조회용, 문서 id와 같음), displayName, role(owner, member), inviteCode(가입 시 제출한 값), joinedAt. 초대 가입은 이벤트가 open일 때만 가능하다.
 - events/{eid}/rounds/{rid}: title, order, participantIds[], createdBy
 - events/{eid}/rounds/{rid}/expenses/{xid}: title, amount, payerId, splitType(equal, custom), shares{uid: 금액}, status(active, cancelled), createdBy, createdAt
 - events/{eid}/transfers/{tid}: fromUid, toUid, amount, status(pending, sent, confirmed), sentAt, confirmedAt

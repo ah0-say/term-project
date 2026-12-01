@@ -1,8 +1,73 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function eventPath(eid) {
+      return /databases/$(database)/documents/events/$(eid);
+    }
+
+    // 멤버 여부는 members/{auth.uid} 문서 존재로 판단한다 (SPEC 5절 공통).
+    function isMember(eid) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/events/$(eid)/members/$(request.auth.uid));
+    }
+
+    // 내 이벤트 목록: members 컬렉션 그룹에서 본인 문서만 조회할 수 있다.
+    match /{path=**}/members/{memberId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /events/{eid} {
+      allow read: if isMember(eid);
+
+      // 생성: ownerId가 본인이고 status open, pendingCount 0.
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.pendingCount == 0
+        && request.resource.data.inviteCode is string
+        && request.resource.data.inviteCode.size() >= 6;
+
+      // TODO: 정산 시작, 0건 직행, 송금 확인에 따른 갱신은 다음 단계에서 추가한다.
+      allow update, delete: if false;
+
+      match /members/{uid} {
+        allow read: if isMember(eid);
+
+        allow create: if signedIn()
+          && uid == request.auth.uid
+          && request.resource.data.uid == uid
+          && (
+            // 초대 코드로 가입: role은 member로 고정, 코드 일치, 이벤트가 open일 때만.
+            (
+              request.resource.data.role == 'member'
+              && exists(eventPath(eid))
+              && get(eventPath(eid)).data.status == 'open'
+              && request.resource.data.inviteCode == get(eventPath(eid)).data.inviteCode
+            )
+            ||
+            // 이벤트 생성 batch에서 방장 본인 문서.
+            (
+              request.resource.data.role == 'owner'
+              && !exists(eventPath(eid))
+              && getAfter(eventPath(eid)).data.ownerId == uid
+            )
+          );
+
+        // 수정: 본인 displayName만, settled 이후에는 읽기 전용.
+        allow update: if signedIn()
+          && uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+          && get(eventPath(eid)).data.status != 'settled';
+
+        allow delete: if false;
+      }
+
+      // TODO: rounds, expenses, transfers 규칙은 다음 단계에서 추가한다. 그 전까지는 모두 거절.
     }
   }
 }
