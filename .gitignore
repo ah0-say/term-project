@@ -31,4 +31,4 @@ serviceAccount*.json
 
 # Firebase CLI 캐시와 테스트 결과
 .firebase/
-coverage
+coverage*-debug.log
