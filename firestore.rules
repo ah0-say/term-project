@@ -2,6 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ---------- 공통 함수 ----------
+
     function signedIn() {
       return request.auth != null;
     }
@@ -10,17 +12,62 @@ service cloud.firestore {
       return /databases/$(database)/documents/events/$(eid);
     }
 
-    // 멤버 여부는 members/{auth.uid} 문서 존재로 판단한다 (SPEC 5절 공통).
-    function isMember(eid) {
-      return signedIn()
-        && exists(/databases/$(database)/documents/events/$(eid)/members/$(request.auth.uid));
+    function eventData(eid) {
+      return get(eventPath(eid)).data;
     }
 
-    // 내 이벤트 목록: members 컬렉션 그룹에서 본인 문서만 조회할 수 있다.
+    function memberExists(eid, uid) {
+      return exists(/databases/$(database)/documents/events/$(eid)/members/$(uid));
+    }
+
+    // 멤버 여부는 members/{auth.uid} 문서 존재로 판단한다 (SPEC 5절 공통).
+    function isMember(eid) {
+      return signedIn() && memberExists(eid, request.auth.uid);
+    }
+
+    function isOwner(eid) {
+      return eventData(eid).ownerId == request.auth.uid;
+    }
+
+    function isEventOpen(eid) {
+      return eventData(eid).status == 'open';
+    }
+
+    function validRound(data) {
+      // 한계: participantIds의 각 uid가 실제 멤버인지는 Rules에 반복문이 없어 검증할 수 없다.
+      return data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 40
+        && data.order is int
+        && data.participantIds is list
+        && data.participantIds.size() > 0;
+    }
+
+    function validExpense(eid, rid, data) {
+      // 한계: shares 합계 == amount, 각 값이 0 이상인지는 Rules로 검증할 수 없다(도메인 검사로 보완).
+      return data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 40
+        && data.amount is int
+        && data.amount >= 1
+        && data.splitType in ['equal', 'custom']
+        && data.status in ['active', 'cancelled']
+        && data.payerId is string
+        && memberExists(eid, data.payerId)
+        && data.shares is map
+        && data.shares.size() > 0
+        && data.shares.keys().hasOnly(
+          get(/databases/$(database)/documents/events/$(eid)/rounds/$(rid)).data.participantIds
+        );
+    }
+
+    // ---------- 내 이벤트 목록 ----------
+    // members 컬렉션 그룹에서 본인 문서만 조회할 수 있다.
     match /{path=**}/members/{memberId} {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
+    // ---------- 이벤트 ----------
     match /events/{eid} {
       allow read: if isMember(eid);
 
@@ -35,6 +82,7 @@ service cloud.firestore {
       // TODO: 정산 시작, 0건 직행, 송금 확인에 따른 갱신은 다음 단계에서 추가한다.
       allow update, delete: if false;
 
+      // ---------- 멤버 ----------
       match /members/{uid} {
         allow read: if isMember(eid);
 
@@ -46,8 +94,8 @@ service cloud.firestore {
             (
               request.resource.data.role == 'member'
               && exists(eventPath(eid))
-              && get(eventPath(eid)).data.status == 'open'
-              && request.resource.data.inviteCode == get(eventPath(eid)).data.inviteCode
+              && eventData(eid).status == 'open'
+              && request.resource.data.inviteCode == eventData(eid).inviteCode
             )
             ||
             // 이벤트 생성 batch에서 방장 본인 문서.
@@ -62,12 +110,57 @@ service cloud.firestore {
         allow update: if signedIn()
           && uid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
-          && get(eventPath(eid)).data.status != 'settled';
+          && eventData(eid).status != 'settled';
 
         allow delete: if false;
       }
 
-      // TODO: rounds, expenses, transfers 규칙은 다음 단계에서 추가한다. 그 전까지는 모두 거절.
+      // ---------- 차수 ----------
+      match /rounds/{rid} {
+        allow read: if isMember(eid);
+
+        // 생성: 멤버, event open, createdBy 본인.
+        allow create: if isMember(eid)
+          && isEventOpen(eid)
+          && request.resource.data.createdBy == request.auth.uid
+          && validRound(request.resource.data);
+
+        // 수정: 작성자 또는 방장, event open. createdBy는 바꿀 수 없다.
+        allow update: if isMember(eid)
+          && isEventOpen(eid)
+          && (resource.data.createdBy == request.auth.uid || isOwner(eid))
+          && request.resource.data.createdBy == resource.data.createdBy
+          && validRound(request.resource.data);
+
+        allow delete: if false;
+
+        // ---------- 지출 ----------
+        match /expenses/{xid} {
+          allow read: if isMember(eid);
+
+          // 생성: 멤버, event open, createdBy 본인, status active로 시작.
+          allow create: if isMember(eid)
+            && isEventOpen(eid)
+            && request.resource.data.createdBy == request.auth.uid
+            && request.resource.data.status == 'active'
+            && request.resource.data.createdAt == request.time
+            && validExpense(eid, rid, request.resource.data);
+
+          // 수정, cancelled 전환, active 복구: 작성자 또는 방장, event open.
+          // createdBy와 createdAt은 바꿀 수 없다.
+          allow update: if isMember(eid)
+            && isEventOpen(eid)
+            && (resource.data.createdBy == request.auth.uid || isOwner(eid))
+            && request.resource.data.createdBy == resource.data.createdBy
+            && request.resource.data.createdAt == resource.data.createdAt
+            && validExpense(eid, rid, request.resource.data);
+
+          // hard delete는 항상 거절 (취소는 status를 cancelled로 바꾼다).
+          allow delete: if false;
+        }
+      }
+
+      // TODO: transfers 규칙은 정산 시작·송금 확인과 함께 다음 단계에서 추가한다. 그 전까지는 거절.
     }
   }
 }
