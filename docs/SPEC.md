@@ -1,4 +1,4 @@
-# N빵 정산 앱 상세 명세 (개정판 2026-11-16)
+# N빵 정산 앱 상세 명세 (개정판 2026-12-01)
 
 초급프로젝트 Term Project / 2인 팀 / 마감 2026-12-18 23:59 KST.
 이 문서가 기준 명세다. 코드와 다르면 이 문서를 먼저 고치고 이슈를 남긴다.
@@ -31,7 +31,7 @@ shares는 균등분할이어도 계산 결과를 저장한다. 저장 시 shares
 ## 4. 상태 전이
 - 이벤트: open, settling, settled 순서로만 이동한다. 되돌리기는 금지.
 - 송금: pending, sent, confirmed 순서로만 이동한다. 보내는 사람이 sent, 받는 사람이 confirmed.
-- 지출은 hard delete 없이 status를 cancelled로 바꾼다.
+- 지출은 hard delete 없이 status를 cancelled로 바꾼다. 이벤트가 open인 동안에는 undo로 cancelled에서 active로 복구할 수 있다.
 
 정산 시작(방장만, 한 번의 batch):
 - events 문서를 status settling, settlementMode, pendingCount n으로 갱신한다. n은 만들 transfers 건수다.
@@ -51,18 +51,18 @@ shares는 균등분할이어도 계산 결과를 저장한다. 저장 시 shares
 | events | 멤버 | 생성: ownerId가 본인이고 status open, pendingCount 0. 정산 시작: 방장만. 송금 확인에 따른 갱신: 아래 참고 |
 | members | 멤버 | 생성: 본인 uid이고, (role member이며 inviteCode가 이벤트 값과 일치) 또는 (이벤트 생성 batch에서 방장 본인 문서). 수정: 본인 displayName만 |
 | rounds | 멤버 | 생성: 멤버, event open, createdBy 본인. 수정: 작성자 또는 방장, event open |
-| expenses | 멤버 | 생성: 멤버, event open, createdBy 본인. 수정 및 cancelled 전환: 작성자 또는 방장, event open. 삭제는 항상 거절 |
+| expenses | 멤버 | 생성: 멤버, event open, createdBy 본인. 수정 및 수정, cancelled 전환 및 active 복구: 작성자 또는 방장, event open. 삭제는 항상 거절 |
 | transfers | 멤버 | 생성: 방장만, 이벤트가 open에서 settling으로 바뀌는 batch 안에서만. sent: fromUid 본인, pending에서 sent로, 변경 필드는 status와 sentAt만. confirmed: toUid 본인, sent에서 confirmed로, 변경 필드는 status와 confirmedAt만 |
 
 세부 규칙:
 - 가입: 초대 링크는 /join/{eid}?code=코드 형태다. 비멤버는 이벤트를 읽을 수 없으므로 eid를 링크로 전달한다. members 생성 시 role이 member가 아니면 거절해서 스스로 방장이 되는 것을 막는다.
-- 0건 정산 직행: 방장만 events를 open에서 settled로 바꿀 수 있고, 이때 pendingCount는 0이며 같은 batch에 transfers 생성이 없어야 한다(settledAt 함께 기록). 비방장, 송금 건수가 있는 정산(transfers 생성이 포함된 batch), pendingCount가 0이 아닌 경우의 직행은 거절한다. 송금이 있는 정산은 open→settling만 허용한다.
+- 0건 정산 직행: 방장만 events를 open에서 settled로 바꿀 수 있고, 이때 pendingCount는 0이며 settledAt을 함께 기록한다. 같은 batch에 transfers 생성이 포함되면 transfers 생성 규칙(이벤트가 settling으로 바뀌어야 함)에 걸려 거절된다. 비방장과 pendingCount가 0이 아닌 경우의 직행도 거절한다. 송금이 있는 정산은 open→settling만 허용한다. 단, Rules는 필요한 송금 건수를 계산할 수 없으므로 방장이 transfers 없이 직행하는 것은 막지 못한다(한계).
 - 송금 금액, fromUid, toUid는 생성 후 수정 불가(affectedKeys로 제한).
 - settled 이벤트는 전체 읽기 전용이다.
 - 송금 확인에 따른 events 갱신(방장 아님)은 다음을 모두 만족할 때만 허용한다: 변경 필드가 pendingCount, status, settledAt, lastConfirmedTransferId뿐이다. 이전 status가 settling이다. pendingCount가 정확히 1 줄었다. 줄인 결과가 0이면 status가 settled이고 아니면 settling이다. lastConfirmedTransferId가 가리키는 transfer가 같은 batch에서 sent에서 confirmed로 바뀌고 그 toUid가 요청자다(get과 getAfter 사용).
-- transfers의 confirmed 규칙에서도 getAfter로 events의 pendingCount가 1 줄었는지 확인한다. 두 문서가 서로를 확인하는 구조다.
+- transfers의 confirmed 규칙에서도 getAfter로 events의 pendingCount가 1 줄었고 lastConfirmedTransferId가 해당 tid인지 확인한다. 두 문서가 서로를 확인하는 구조다.
 - 구현 난항 시 대안: events를 settled로 바꾸는 권한을 방장으로 한정하고 한계로 기재한다. 이 경우에도 비멤버와 타인 접근 거절 검증은 그대로 유지한다.
-- 한계(보고서 기재): Rules는 방장이 계산한 transfers 금액이 올바른지, 만든 건수가 pendingCount와 같은지 검증할 수 없다. 정산 시작을 방장 전용으로 제한해 신뢰 범위를 좁힌다.
+- 한계(보고서 기재): Rules는 방장이 계산한 transfers 금액이 올바른지, 만든 건수가 pendingCount와 같은지 검증할 수 없다. 정산 시작을 방장 전용으로 제한해 신뢰 범위를 좁힌다. 또한 방장이 송금 0건이라고 주장하며 transfers 없이 open→settled로 직행하는 것을 막을 수 없다.
 
 ## 6. 디자인 패턴 (10종, 필수 8종 이상)
 같은 패턴을 여러 곳에 써도 1종으로 센다. 파일 분리나 라이브러리 사용만으로는 인정되지 않으므로 참여 요소와 협력이 코드에서 보여야 한다. 코드에는 `// [Pattern: 이름] 역할` 주석으로 참여 요소를 표시한다.
@@ -76,7 +76,7 @@ shares는 균등분할이어도 계산 결과를 저장한다. 저장 시 shares
 | Strategy | 분할(균등, 직접입력)과 정산(쌍별, 횟수 줄이기) | 공통 인터페이스, 런타임 교체 | B |
 | Factory | 전략 생성 | splitType과 settlementMode에 따라 생성 | B |
 | Composite | 이벤트, 차수, 지출의 합계와 분담액 | 공통 인터페이스로 잎과 합성 객체를 동일하게 처리 | B |
-| Command | 지출 추가와 취소, 송금 확인, undo | execute와 undo, 이력 스택 | B |
+| Command | 지출 추가와 취소(undo 지원), 송금 확인(undo 미지원) | execute와 undo, 이력 스택 | B |
 | Observer | 화면 실시간 갱신 | 직접 만든 Store의 subscribe와 notify, onSnapshot은 그 안에서 연결 | 공통 |
 | Facade | 서비스 창구 | 여러 하위 객체를 하나의 API로 묶음 | 공통 |
 
@@ -84,7 +84,7 @@ Strategy, State, Command, Composite, Repository, Factory는 구조가 분명해�
 
 ## 7. 테스트
 - Vitest(src/domain): 테스트 예시 1과 2, 나머지 배분, 합계 불일치 거부, 지출 금액 1원 미만 거부, 횟수 줄이기 결과, 취소 지출 제외, 0건 정산, 상태 전이 거부, pendingCount 계산.
-- Rules 에뮬레이터: 비로그인, 비멤버, 멤버, 방장 각각의 허용과 거절. 추가 케이스: 가입하면서 role owner 시도, 송금 금액 변경 시도, 다른 사람 송금 confirmed 시도, transfer 없이 pendingCount 줄이기, settled 이후 쓰기, 방장의 0건 정산 직행(open→settled) 허용, 비방장의 직행 거절, 송금 1건 이상인데 open→settled 직행 거절.
+- Rules 에뮬레이터: 비로그인, 비멤버, 멤버, 방장 각각의 허용과 거절. 추가 케이스: 가입하면서 role owner 시도, 송금 금액 변경 시도, 다른 사람 송금 confirmed 시도, transfer 없이 pendingCount 줄이기, settled 이후 쓰기, 방장의 0건 정산 직행(open→settled) 허용(송금이 필요한 경우와 Rules상 구분 불가 → 한계 근거), 비방장의 직행 거절, transfers 생성이 포함된 batch에서 open→settled 직행 거절.
 - GitHub Actions: build와 Vitest. 에뮬레이터 테스트는 Java가 필요하므로 로컬 실행 결과를 보고서에 기록해도 된다.
 - 실제 화면 검증: 배포 주소에서 로그인, 데이터 유지, 비멤버 접근 거절을 직접 확인하고 준비 상태, 동작, 예상 결과, 실제 결과를 기록한다.
 
@@ -92,7 +92,7 @@ Strategy, State, Command, Composite, Repository, Factory는 구조가 분명해�
 - 계산 로직을 순수 함수와 테스트로 먼저 만든다.
 - 이후 한 컴포넌트에 화면, 입력 검사, 계산, Firebase 요청을 몰아 구현한 베이스라인을 만들고 `before-refactor` 태그를 남긴다.
 - 그 뒤 패턴별로 이슈, 브랜치, PR 순서로 리팩터링한다. PR에는 전후 비교와 확인 결과를 적는다.
-- MVP: 이벤트와 초대, 차수와 참여자, 균등과 직접입력 분할, 쌍별 정산, 송금 확인, 보관함. 여유 시 횟수 줄이기 옵션, 비율분할, undo.
+- MVP: 이벤트와 초대, 차수와 참여자, 균등과 직접입력 분할, 쌍별 정산, 송금 확인, 보관함. 여유 시 횟수 줄이기 옵션, 비율분할. 지출 추가·취소의 undo는 Command 리팩터링 PR에서 구현한다.
 
 일정:
 - 11/16~22: 세팅, 인증, 계산 로직, 베이스라인
