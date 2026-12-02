@@ -2,20 +2,29 @@
 
 작성일: 2026-12-02 / 대상: `firestore.rules` (브랜치 `test/rules-emulator`) / 테스트: `tests/rules/*.test.ts` 65건
 
-## 요약: 아직 실행하지 못했다
+## 요약: 65/65 통과 (GitHub Actions)
 
-**65건 모두 실제 결과가 없다.** 작성자 PC에 Java가 없어 Firestore 에뮬레이터를 띄우지 못했다.
+| 항목 | 내용 |
+|---|---|
+| 실행 환경 | GitHub Actions `rules-emulator` job (ubuntu-latest, Node 22, Java 21 Temurin), Firebase 에뮬레이터(auth 9099, firestore 8080) |
+| 실행 명령 | `npm run test:rules` |
+| 대상 커밋 | `ebfedbc` (브랜치 `test/rules-emulator`, PR 이벤트) |
+| run 링크 | https://github.com/ah0-say/term-project/actions/runs/46888422748 |
+| job 링크 | https://github.com/ah0-say/term-project/actions/runs/46888422748/job/143485634889 |
+| 실행 시각 | 2026-12-02 13:09 UTC |
+| 결과 | **65/65 통과**, 실패 0건 |
 
-```
-$ npm run test:rules
-i  emulators: Shutting down emulators.
-Error: Could not spawn `java -version`. Please make sure Java is installed and on your system PATH.
-```
+### 실제로 실행해서 확인한 것
 
-- 휴대용 JDK를 내려받아 쓰려 했으나 작업 환경의 권한 설정에 막혀 진행하지 못했다. 해결하지 못했다.
-- 확인한 것은 테스트 코드가 타입 검사(`npm run build`의 `tsc -b`)를 통과한다는 점뿐이다. Rules의 동작은 검증되지 않았다.
-- 실제로 실패한 케이스가 없으므로(실행 자체를 못 함) `docs/reports/bug-03-*.md`는 만들지 않았다. 실행 후 실패가 나오면 그때 에러 메시지와 함께 기록한다.
-- 해결 방법: Java 21 이상을 설치하고 `npm run test:rules`를 실행하거나, PR을 열어 CI의 `rules-emulator` job 결과를 확인한다. 결과가 나오면 아래 표의 "실제 결과" 열을 채운다.
+- GitHub Actions에서 에뮬레이터를 띄워 `tests/rules`의 65건을 실행했고 모두 통과했다. job과 `npm run test:rules` 단계의 결론이 success다.
+- 따라서 아래 표의 예상 결과(허용/거절)와 에뮬레이터에 로드한 `firestore.rules`의 실제 판정이 65건 모두 일치한다.
+- 실패한 케이스가 없어서 Rules 수정과 `docs/reports/bug-03-*.md`는 필요하지 않았다.
+
+### 아직 확인하지 않은 것
+
+- **로컬 실행.** 작성자 PC에 Java가 없어 로컬에서는 `npm run test:rules`가 에뮬레이터 시작 단계에서 실패한다(`Could not spawn java -version`). 로컬 결과는 없다.
+- **실제 Firebase 프로젝트에 배포된 Rules와의 일치.** 이 테스트는 저장소의 `firestore.rules`를 에뮬레이터에 올려 검증한 것이다. 실제 프로젝트(`termproject-e4831`)에 배포된 Rules가 이 파일과 같은지는 확인하지 않았다. 배포 후 Firebase 콘솔의 Rules와 비교하거나 `firebase deploy --only firestore:rules`로 맞춰야 한다.
+- **테스트하지 않은 규칙.** shares 합계 == amount처럼 Rules가 원래 검증하지 않는 항목은 테스트도 없다(아래 "한계와 참고").
 
 ## 준비 상태(공통)
 
@@ -32,92 +41,92 @@ Error: Could not spawn `java -version`. Please make sure Java is installed and o
 
 ## 결과표
 
-실제 결과 열의 "미실행"은 Java 부재로 에뮬레이터를 띄우지 못했다는 뜻이다.
+실제 결과 열의 "통과"는 위 GitHub Actions run에서 예상 결과대로 판정됐다는 뜻이다.
 
 ### 비로그인과 비멤버 (`outsider.test.ts`)
 
 | 준비 상태 | 수행 동작 | 예상 결과 | 실제 결과 |
 |---|---|---|---|
-| e1 open | [비로그인] 이벤트 읽기 | 거절 | 미실행 |
-| e1 open | [비로그인] 이벤트 생성 | 거절 | 미실행 |
-| e1 open | [비로그인] 차수 목록 읽기 | 거절 | 미실행 |
-| e1 open | [비로그인] 초대 코드로 가입 | 거절 | 미실행 |
-| e1 open | [비멤버] 이벤트 읽기 | 거절 | 미실행 |
-| e1 open | [비멤버] 멤버 목록 읽기 | 거절 | 미실행 |
-| e1 open | [비멤버] 차수 목록 읽기 | 거절 | 미실행 |
-| e1 open | [비멤버] 지출 목록 읽기 | 거절 | 미실행 |
-| e1 open | [비멤버] 송금 목록 읽기 | 거절 | 미실행 |
-| e1 open | [비멤버] 차수 생성 | 거절 | 미실행 |
-| e1 open | [비멤버] 지출 생성 | 거절 | 미실행 |
-| e1 open | [비멤버] 정산 시작 | 거절 | 미실행 |
-| e1 open | [비멤버] 올바른 초대 코드로 가입 | 허용 | 미실행 |
-| e1 open | [비멤버] 잘못된 초대 코드로 가입 | 거절 | 미실행 |
-| e1 open | [비멤버] 가입하면서 role owner 시도 | 거절 | 미실행 |
-| e1 open | [비멤버] 다른 사람 uid로 가입 | 거절 | 미실행 |
+| e1 open | [비로그인] 이벤트 읽기 | 거절 | 통과 |
+| e1 open | [비로그인] 이벤트 생성 | 거절 | 통과 |
+| e1 open | [비로그인] 차수 목록 읽기 | 거절 | 통과 |
+| e1 open | [비로그인] 초대 코드로 가입 | 거절 | 통과 |
+| e1 open | [비멤버] 이벤트 읽기 | 거절 | 통과 |
+| e1 open | [비멤버] 멤버 목록 읽기 | 거절 | 통과 |
+| e1 open | [비멤버] 차수 목록 읽기 | 거절 | 통과 |
+| e1 open | [비멤버] 지출 목록 읽기 | 거절 | 통과 |
+| e1 open | [비멤버] 송금 목록 읽기 | 거절 | 통과 |
+| e1 open | [비멤버] 차수 생성 | 거절 | 통과 |
+| e1 open | [비멤버] 지출 생성 | 거절 | 통과 |
+| e1 open | [비멤버] 정산 시작 | 거절 | 통과 |
+| e1 open | [비멤버] 올바른 초대 코드로 가입 | 허용 | 통과 |
+| e1 open | [비멤버] 잘못된 초대 코드로 가입 | 거절 | 통과 |
+| e1 open | [비멤버] 가입하면서 role owner 시도 | 거절 | 통과 |
+| e1 open | [비멤버] 다른 사람 uid로 가입 | 거절 | 통과 |
 
 ### 멤버와 방장 (`member-owner.test.ts`)
 
 | 준비 상태 | 수행 동작 | 예상 결과 | 실제 결과 |
 |---|---|---|---|
-| e1 open | [멤버] 이벤트 읽기 | 허용 | 미실행 |
-| e1 open | [멤버] 차수 생성 | 허용 | 미실행 |
-| e1 open | [멤버] 서버 시간으로 지출 생성 | 허용 | 미실행 |
-| e1 open | [멤버] shares 키가 차수 참여자가 아닌 지출 생성 | 거절 | 미실행 |
-| e1 open | [멤버] createdAt이 서버 시간이 아닌 지출 생성 | 거절 | 미실행 |
-| e1 open | [멤버] 본인 지출을 cancelled로 전환 | 허용 | 미실행 |
-| e1 open | [멤버] 다른 사람 지출 수정 | 거절 | 미실행 |
-| e1 open | [멤버] 지출 삭제 | 거절 | 미실행 |
-| e1 open | [멤버] 본인 displayName 수정 | 허용 | 미실행 |
-| e1 open | [멤버] 다른 멤버 displayName 수정 | 거절 | 미실행 |
-| e1 open | [멤버] 본인 role을 owner로 변경 | 거절 | 미실행 |
-| e1 open | [멤버] 다른 사람을 ownerId로 이벤트 생성 | 거절 | 미실행 |
-| e1 open | [멤버] 방장이 아닌 멤버의 정산 시작 | 거절 | 미실행 |
-| e1 open | [멤버] 0건 정산 직행(open→settled) | 거절 | 미실행 |
-| e1 open | [방장] 이벤트와 방장 멤버 문서를 한 batch로 생성 | 허용 | 미실행 |
-| e1 open | [방장] 다른 사람 지출 수정 | 허용 | 미실행 |
-| e1 open | [방장] 지출 삭제 | 거절 | 미실행 |
-| e1 open | [방장] 정산 시작 batch(events settling + transfers 생성) | 허용 | 미실행 |
-| e1 open | [방장] 정산 시작 없이 송금만 생성 | 거절 | 미실행 |
-| e1 open | [방장] 0건 정산 직행(open→settled) | 허용 (한계 근거) | 미실행 |
-| e1 open | [방장] transfers 생성이 포함된 batch에서 open→settled 직행 | 거절 | 미실행 |
-| e1 open | [방장] 이벤트 삭제 | 거절 | 미실행 |
+| e1 open | [멤버] 이벤트 읽기 | 허용 | 통과 |
+| e1 open | [멤버] 차수 생성 | 허용 | 통과 |
+| e1 open | [멤버] 서버 시간으로 지출 생성 | 허용 | 통과 |
+| e1 open | [멤버] shares 키가 차수 참여자가 아닌 지출 생성 | 거절 | 통과 |
+| e1 open | [멤버] createdAt이 서버 시간이 아닌 지출 생성 | 거절 | 통과 |
+| e1 open | [멤버] 본인 지출을 cancelled로 전환 | 허용 | 통과 |
+| e1 open | [멤버] 다른 사람 지출 수정 | 거절 | 통과 |
+| e1 open | [멤버] 지출 삭제 | 거절 | 통과 |
+| e1 open | [멤버] 본인 displayName 수정 | 허용 | 통과 |
+| e1 open | [멤버] 다른 멤버 displayName 수정 | 거절 | 통과 |
+| e1 open | [멤버] 본인 role을 owner로 변경 | 거절 | 통과 |
+| e1 open | [멤버] 다른 사람을 ownerId로 이벤트 생성 | 거절 | 통과 |
+| e1 open | [멤버] 방장이 아닌 멤버의 정산 시작 | 거절 | 통과 |
+| e1 open | [멤버] 0건 정산 직행(open→settled) | 거절 | 통과 |
+| e1 open | [방장] 이벤트와 방장 멤버 문서를 한 batch로 생성 | 허용 | 통과 |
+| e1 open | [방장] 다른 사람 지출 수정 | 허용 | 통과 |
+| e1 open | [방장] 지출 삭제 | 거절 | 통과 |
+| e1 open | [방장] 정산 시작 batch(events settling + transfers 생성) | 허용 | 통과 |
+| e1 open | [방장] 정산 시작 없이 송금만 생성 | 거절 | 통과 |
+| e1 open | [방장] 0건 정산 직행(open→settled) | 허용 (한계 근거) | 통과 |
+| e1 open | [방장] transfers 생성이 포함된 batch에서 open→settled 직행 | 거절 | 통과 |
+| e1 open | [방장] 이벤트 삭제 | 거절 | 통과 |
 
 ### 송금 상태 전이 (`transfers.test.ts`)
 
 | 준비 상태 | 수행 동작 | 예상 결과 | 실제 결과 |
 |---|---|---|---|
-| e1 settling, t1 pending, t2 sent | [멤버] 송금 목록 읽기 | 허용 | 미실행 |
-| 〃 | [멤버] 본인이 보낼 송금(t1)을 sent로 변경 | 허용 | 미실행 |
-| 〃 | [멤버] 다른 사람이 보낼 송금(t1)을 sent로 변경 | 거절 | 미실행 |
-| 〃 | [멤버] sent로 바꾸면서 송금 금액 변경 | 거절 | 미실행 |
-| 〃 | [멤버] sent로 바꾸면서 받는 사람 변경 | 거절 | 미실행 |
-| 〃 | [방장] 송금 금액 변경 | 거절 | 미실행 |
-| 〃 | [멤버] 송금 직접 생성 | 거절 | 미실행 |
-| 〃 | [멤버] 송금 삭제 | 거절 | 미실행 |
-| 〃 | [방장] 받은 송금(t2) confirmed와 pendingCount 1 감소를 한 batch로 | 허용 | 미실행 |
-| 〃 | [멤버] 다른 사람 송금(t2) confirmed | 거절 | 미실행 |
-| 〃 | [방장] events 갱신 없이 송금만 confirmed | 거절 | 미실행 |
-| 〃 | [멤버] transfer 없이 pendingCount 줄이기 | 거절 | 미실행 |
-| 〃 | [방장] transfer 없이 pendingCount 줄이기 | 거절 | 미실행 |
-| 〃 | [방장] pendingCount를 2 줄이며 confirmed | 거절 | 미실행 |
-| 〃 | [방장] pending 송금(t1)을 sent 없이 바로 confirmed | 거절 | 미실행 |
-| e1 settling, pendingCount 1 | [방장] 마지막 송금 confirmed와 settled 전환 | 허용 | 미실행 |
-| e1 settling, pendingCount 1 | [방장] 마지막 송금 confirmed인데 settled로 바꾸지 않음 | 거절 | 미실행 |
+| e1 settling, t1 pending, t2 sent | [멤버] 송금 목록 읽기 | 허용 | 통과 |
+| 〃 | [멤버] 본인이 보낼 송금(t1)을 sent로 변경 | 허용 | 통과 |
+| 〃 | [멤버] 다른 사람이 보낼 송금(t1)을 sent로 변경 | 거절 | 통과 |
+| 〃 | [멤버] sent로 바꾸면서 송금 금액 변경 | 거절 | 통과 |
+| 〃 | [멤버] sent로 바꾸면서 받는 사람 변경 | 거절 | 통과 |
+| 〃 | [방장] 송금 금액 변경 | 거절 | 통과 |
+| 〃 | [멤버] 송금 직접 생성 | 거절 | 통과 |
+| 〃 | [멤버] 송금 삭제 | 거절 | 통과 |
+| 〃 | [방장] 받은 송금(t2) confirmed와 pendingCount 1 감소를 한 batch로 | 허용 | 통과 |
+| 〃 | [멤버] 다른 사람 송금(t2) confirmed | 거절 | 통과 |
+| 〃 | [방장] events 갱신 없이 송금만 confirmed | 거절 | 통과 |
+| 〃 | [멤버] transfer 없이 pendingCount 줄이기 | 거절 | 통과 |
+| 〃 | [방장] transfer 없이 pendingCount 줄이기 | 거절 | 통과 |
+| 〃 | [방장] pendingCount를 2 줄이며 confirmed | 거절 | 통과 |
+| 〃 | [방장] pending 송금(t1)을 sent 없이 바로 confirmed | 거절 | 통과 |
+| e1 settling, pendingCount 1 | [방장] 마지막 송금 confirmed와 settled 전환 | 허용 | 통과 |
+| e1 settling, pendingCount 1 | [방장] 마지막 송금 confirmed인데 settled로 바꾸지 않음 | 거절 | 통과 |
 
 ### settled 읽기 전용 (`settled.test.ts`)
 
 | 준비 상태 | 수행 동작 | 예상 결과 | 실제 결과 |
 |---|---|---|---|
-| e1 settled, t1 confirmed | [멤버] settled 이벤트 읽기 | 허용 | 미실행 |
-| 〃 | [멤버] settled 이벤트에 차수 생성 | 거절 | 미실행 |
-| 〃 | [멤버] settled 이벤트의 본인 지출 수정 | 거절 | 미실행 |
-| 〃 | [방장] settled 이벤트의 지출 취소 | 거절 | 미실행 |
-| 〃 | [멤버] settled 이벤트의 본인 displayName 수정 | 거절 | 미실행 |
-| 〃 | [방장] settled 이벤트를 open으로 되돌리기 | 거절 | 미실행 |
-| 〃 | [방장] settled 이벤트를 settling으로 되돌리기 | 거절 | 미실행 |
-| 〃 | [방장] settled 이벤트 이름 수정 | 거절 | 미실행 |
-| 〃 | [멤버] settled 이벤트의 confirmed 송금 상태 변경 | 거절 | 미실행 |
-| 〃 | [비멤버] settled 이벤트에 올바른 초대 코드로 가입 | 거절 | 미실행 |
+| e1 settled, t1 confirmed | [멤버] settled 이벤트 읽기 | 허용 | 통과 |
+| 〃 | [멤버] settled 이벤트에 차수 생성 | 거절 | 통과 |
+| 〃 | [멤버] settled 이벤트의 본인 지출 수정 | 거절 | 통과 |
+| 〃 | [방장] settled 이벤트의 지출 취소 | 거절 | 통과 |
+| 〃 | [멤버] settled 이벤트의 본인 displayName 수정 | 거절 | 통과 |
+| 〃 | [방장] settled 이벤트를 open으로 되돌리기 | 거절 | 통과 |
+| 〃 | [방장] settled 이벤트를 settling으로 되돌리기 | 거절 | 통과 |
+| 〃 | [방장] settled 이벤트 이름 수정 | 거절 | 통과 |
+| 〃 | [멤버] settled 이벤트의 confirmed 송금 상태 변경 | 거절 | 통과 |
+| 〃 | [비멤버] settled 이벤트에 올바른 초대 코드로 가입 | 거절 | 통과 |
 
 ## SPEC 7절 대응
 
