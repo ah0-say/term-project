@@ -33,6 +33,15 @@ service cloud.firestore {
       return eventData(eid).status == 'open';
     }
 
+    // tid 송금이 이 batch에서 sent→confirmed로 바뀌고, 받는 사람이 요청자인지 확인한다.
+    function confirmedInThisBatchByMe(eid, tid) {
+      let transferPath = /databases/$(database)/documents/events/$(eid)/transfers/$(tid);
+      return tid is string
+        && get(transferPath).data.status == 'sent'
+        && get(transferPath).data.toUid == request.auth.uid
+        && getAfter(transferPath).data.status == 'confirmed';
+    }
+
     function validRound(data) {
       // 한계: participantIds의 각 uid가 실제 멤버인지는 Rules에 반복문이 없어 검증할 수 없다.
       return data.title is string
@@ -92,6 +101,30 @@ service cloud.firestore {
         && request.resource.data.pendingCount >= 1
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['status', 'settlementMode', 'pendingCount']);
+
+      // 송금 확인에 따른 갱신(SPEC 5절): 방장 전용이 아니라 해당 송금의 받는 사람이 한다.
+      // pendingCount를 정확히 1 줄이고, 0이 되면 settled와 settledAt을 함께 쓴다.
+      // lastConfirmedTransferId가 가리키는 송금이 같은 batch에서 sent→confirmed로 바뀌어야 한다.
+      allow update: if isMember(eid)
+        && resource.data.status == 'settling'
+        && request.resource.data.pendingCount == resource.data.pendingCount - 1
+        && (
+          (
+            request.resource.data.pendingCount == 0
+            && request.resource.data.status == 'settled'
+            && request.resource.data.settledAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['pendingCount', 'status', 'settledAt', 'lastConfirmedTransferId'])
+          )
+          ||
+          (
+            request.resource.data.pendingCount > 0
+            && request.resource.data.status == 'settling'
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['pendingCount', 'lastConfirmedTransferId'])
+          )
+        )
+        && confirmedInThisBatchByMe(eid, request.resource.data.lastConfirmedTransferId);
 
       allow delete: if false;
 
