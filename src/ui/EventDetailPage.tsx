@@ -155,7 +155,12 @@ export default function EventDetailPage() {
       )}
 
       {event.status === 'settling' && auth.currentUser && (
-        <TransferSection eid={eid} me={auth.currentUser.uid} members={members} />
+        <TransferSection
+          eid={eid}
+          me={auth.currentUser.uid}
+          members={members}
+          onEventChanged={() => void load(true)}
+        />
       )}
 
       <section>

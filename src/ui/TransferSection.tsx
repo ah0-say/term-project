@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import { collection, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore'
+import {
+  collection,
+  doc,
+  getDocs,
+  runTransaction,
+  serverTimestamp,
+  updateDoc,
+} from 'firebase/firestore'
 import { db } from '../data/firebase'
-import type { TransferStatus } from '../domain/types'
+import { applyTransferConfirmed } from '../domain/status'
+import type { EventStatus, TransferStatus } from '../domain/types'
 
 // 베이스라인: 화면과 Firestore 요청을 이 컴포넌트에 모아 둔다.
 
@@ -18,6 +26,8 @@ type Props = {
   /** 로그인한 사용자 uid. */
   me: string
   members: { uid: string; displayName: string }[]
+  /** 송금 확인으로 이벤트의 pendingCount나 status가 바뀐 뒤 호출한다. 부모가 이벤트를 다시 읽는다. */
+  onEventChanged: () => void
 }
 
 const TRANSFER_STATUS_LABEL: Record<TransferStatus, string> = {
@@ -34,7 +44,7 @@ function formatWon(amount: number): string {
   return `${amount.toLocaleString('ko-KR')}원`
 }
 
-export default function TransferSection({ eid, me, members }: Props) {
+export default function TransferSection({ eid, me, members, onEventChanged }: Props) {
   const [transfers, setTransfers] = useState<Transfer[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -96,7 +106,57 @@ export default function TransferSection({ eid, me, members }: Props) {
     }
   }
 
-  const nameOf =(uid: string) => members.find((m) => m.uid === uid)?.displayName ?? '알 수 없음'
+  // 받는 사람: sent → confirmed (SPEC 4절). 같은 트랜잭션에서 events.pendingCount를 1 줄이고
+  // lastConfirmedTransferId를 기록하며, 0이 되면 settled와 settledAt을 함께 쓴다.
+  // 동시에 다른 송금이 확인돼도 트랜잭션이 읽은 값을 다시 확인하므로 건수가 어긋나지 않는다.
+  async function handleConfirmed(t: Transfer) {
+    if (busyId) return
+    setBusyId(t.id)
+    setActionError(null)
+    try {
+      const eventRef = doc(db, 'events', eid)
+      const transferRef = doc(eventRef, 'transfers', t.id)
+      await runTransaction(db, async (tx) => {
+        const [eventSnap, transferSnap] = await Promise.all([tx.get(eventRef), tx.get(transferRef)])
+        if (transferSnap.data()?.status !== 'sent') {
+          throw new Error('NOT_SENT')
+        }
+        // increment 대신 읽은 값에서 1을 뺀 값을 직접 쓴다.
+        const next = applyTransferConfirmed({
+          status: eventSnap.data()?.status as EventStatus,
+          pendingCount: Number(eventSnap.data()?.pendingCount),
+        })
+        tx.update(transferRef, { status: 'confirmed', confirmedAt: serverTimestamp() })
+        tx.update(
+          eventRef,
+          next.status === 'settled'
+            ? {
+                pendingCount: next.pendingCount,
+                status: 'settled',
+                settledAt: serverTimestamp(),
+                lastConfirmedTransferId: t.id,
+              }
+            : { pendingCount: next.pendingCount, lastConfirmedTransferId: t.id },
+        )
+      })
+      await loadTransfers()
+      onEventChanged()
+    } catch (err) {
+      console.error(err)
+      if (err instanceof Error && err.message === 'NOT_SENT') {
+        setActionError('아직 보낸 사람이 송금 완료를 표시하지 않았습니다. 화면을 새로고침해 주세요.')
+        void loadTransfers()
+      } else if (errorCode(err) === 'permission-denied') {
+        setActionError('받았음을 표시할 수 없습니다. 이미 처리됐거나 권한이 없습니다. 화면을 새로고침해 주세요.')
+      } else {
+        setActionError('받았음을 저장하지 못했습니다. 아무것도 저장되지 않았습니다. 잠시 후 다시 시도해 주세요.')
+      }
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const nameOf = (uid: string) => members.find((m) => m.uid === uid)?.displayName ?? '알 수 없음'
 
   if (loading) {
     return (
@@ -166,6 +226,11 @@ export default function TransferSection({ eid, me, members }: Props) {
             <li key={t.id}>
               {nameOf(t.fromUid)}에게서 <strong>{formatWon(t.amount)}</strong>
               <span className="muted"> · {TRANSFER_STATUS_LABEL[t.status]}</span>
+              {t.status === 'sent' && (
+                <button type="button" disabled={busyId !== null} onClick={() => void handleConfirmed(t)}>
+                  {busyId === t.id ? '저장 중…' : '받았어요'}
+                </button>
+              )}
             </li>
           ))}
         </ul>
