@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { collection, doc, getDoc, getDocs, orderBy, query } from 'firebase/firestore'
-import { EventDocAdapter, MemberDocAdapter } from '../data/adapters'
 import { FirebaseClient } from '../data/firebase'
+import { eventRepository, memberRepository } from '../data/repositories'
 import type { EventInfo, EventStatus, MemberInfo } from '../domain/types'
 import RoundsSection from './RoundsSection'
 import StartSettlementSection from './StartSettlementSection'
 import TransferSection from './TransferSection'
 
 // [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
-const { auth, db } = FirebaseClient.getInstance()
-
-// 베이스라인: 화면과 Firestore 요청을 이 컴포넌트에 모아 둔다.
+const { auth } = FirebaseClient.getInstance()
 
 const STATUS_LABEL: Record<EventStatus, string> = {
   open: '진행 중',
@@ -37,18 +34,14 @@ export default function EventDetailPage() {
     if (!silent) setLoading(true)
     setError(null)
     try {
-      const eventSnap = await getDoc(doc(db, 'events', eid))
-      if (!eventSnap.exists()) {
+      // [Pattern: Repository] Client: 저장소 인터페이스로만 읽는다. Firestore 경로와 쿼리는 모른다.
+      const found = await eventRepository.findById(eid)
+      if (!found) {
         setError('이벤트를 찾을 수 없습니다.')
         return
       }
-      // [Pattern:Adapter] Client: Firestore 문서를 Adapter로 감싸 도메인 인터페이스로만 다룬다.
-      setEvent(new EventDocAdapter(eventSnap))
-
-      const memberSnap = await getDocs(
-        query(collection(db, 'events', eid, 'members'), orderBy('joinedAt')),
-      )
-      setMembers(memberSnap.docs.map((m) => new MemberDocAdapter(m)))
+      setEvent(found)
+      setMembers(await memberRepository.listByEvent(eid))
     } catch (err) {
       console.error(err)
       if (errorCode(err) === 'permission-denied') {

@@ -39,7 +39,7 @@ import {
 } from './adapters'
 
 // 문서 경로와 필드 이름, batch와 트랜잭션은 리팩터링 전 화면 코드와 같다.
-// 읽은 문서는 Adapter로 도메인 객체로 바꿔 돌려준다.
+// [Pattern:Adapter] Client: 읽은 문서는 Adapter로 감싸 도메인 객체로 돌려준다(이전에는 화면이 했다).
 
 // [Pattern: Repository] Firestore 구현체: 이벤트 저장소
 export class FirestoreEventRepository implements EventRepository {

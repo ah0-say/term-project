@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { FirebaseClient } from '../data/firebase'
+import { memberRepository } from '../data/repositories'
 
 // [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
-const { auth, db } = FirebaseClient.getInstance()
+const { auth } = FirebaseClient.getInstance()
 
 // 베이스라인: 초대 링크(/join/{eid}?code=코드)로 이벤트에 참여한다.
 // 비멤버는 이벤트를 읽을 수 없으므로 참여 전에는 이벤트 이름을 보여 주지 않는다.
@@ -33,10 +33,12 @@ export default function JoinPage() {
       return
     }
     let cancelled = false
-    getDoc(doc(db, 'events', eid, 'members', user.uid))
-      .then((snap) => {
+    // [Pattern: Repository] Client: 저장소 인터페이스로만 읽고 쓴다.
+    memberRepository
+      .isMember(eid, user.uid)
+      .then((isMember) => {
         if (cancelled) return
-        if (snap.exists()) {
+        if (isMember) {
           navigate(`/events/${eid}`, { replace: true })
         } else {
           setPhase('ready')
@@ -64,12 +66,10 @@ export default function JoinPage() {
     setPhase('joining')
     setError(null)
     try {
-      await setDoc(doc(db, 'events', eid, 'members', user.uid), {
+      await memberRepository.join(eid, {
         uid: user.uid,
         displayName: user.displayName ?? '이름 없음',
-        role: 'member',
         inviteCode: code,
-        joinedAt: serverTimestamp(),
       })
       navigate(`/events/${eid}`, { replace: true })
     } catch (err) {
