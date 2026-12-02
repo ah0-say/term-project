@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { collection, doc, getDoc, getDocs, orderBy, query } from 'firebase/firestore'
 import { FirebaseClient } from '../data/firebase'
 import RoundsSection from './RoundsSection'
+import StartSettlementSection from './StartSettlementSection'
+import TransferSection from './TransferSection'
 
 // [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
 const { auth, db } = FirebaseClient.getInstance()
@@ -43,8 +45,9 @@ export default function EventDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [copyMessage, setCopyMessage] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  // silent면 로딩 화면 없이 다시 읽는다(화면 상태를 유지한 채 갱신할 때).
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
     setError(null)
     try {
       const eventSnap = await getDoc(doc(db, 'events', eid))
@@ -79,7 +82,7 @@ export default function EventDetailPage() {
         setError('이벤트를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')
       }
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }, [eid])
 
@@ -155,8 +158,28 @@ export default function EventDetailPage() {
         eid={eid}
         members={members.map((m) => ({ uid: m.uid, displayName: m.displayName }))}
         isOwner={isOwner}
-        editable={event.status === 'open'} 
+        editable={event.status === 'open'}
       />
+
+      {isOwner && event.status === 'open' && (
+        <StartSettlementSection eid={eid} onStarted={() => void load(true)} />
+      )}
+
+      {event.status === 'settled' && (
+        <p className="muted" role="status">
+          정산이 끝난 이벤트입니다. 완료 보관함에 있으며 읽기만 할 수 있습니다.
+        </p>
+      )}
+
+      {event.status !== 'open' && auth.currentUser && (
+        <TransferSection
+          eid={eid}
+          me={auth.currentUser.uid}
+          members={members}
+          onEventChanged={() => void load(true)}
+          readOnly={event.status === 'settled'}
+        />
+      )}
     </main>
   )
 }
