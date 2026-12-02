@@ -173,7 +173,49 @@ service cloud.firestore {
         }
       }
 
-      // TODO: transfers 규칙은 정산 시작·송금 확인과 함께 다음 단계에서 추가한다. 그 전까지는 거절.
+      // ---------- 송금 ----------
+      match /transfers/{tid} {
+        allow read: if isMember(eid);
+
+        // 생성: 방장만, 이벤트가 이 batch에서 open에서 settling으로 바뀔 때만.
+        // 한계: 금액이 지출로 계산한 값과 맞는지는 검증할 수 없다(events 정산 시작 규칙 주석 참고).
+        allow create: if isMember(eid)
+          && isOwner(eid)
+          && eventData(eid).status == 'open'
+          && getAfter(eventPath(eid)).data.status == 'settling'
+          && request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'amount', 'status'])
+          && request.resource.data.status == 'pending'
+          && request.resource.data.amount is int
+          && request.resource.data.amount >= 1
+          && request.resource.data.fromUid is string
+          && request.resource.data.toUid is string
+          && request.resource.data.fromUid != request.resource.data.toUid
+          && memberExists(eid, request.resource.data.fromUid)
+          && memberExists(eid, request.resource.data.toUid);
+
+        // sent: 보내는 사람 본인, pending에서 sent로. 금액, fromUid, toUid는 affectedKeys로 막는다.
+        allow update: if isMember(eid)
+          && eventData(eid).status == 'settling'
+          && resource.data.fromUid == request.auth.uid
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'sent'
+          && request.resource.data.sentAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sentAt']);
+
+        // confirmed: 받는 사람 본인, sent에서 confirmed로.
+        // 같은 batch에서 events의 pendingCount가 1 줄고 lastConfirmedTransferId가 이 문서여야 한다.
+        allow update: if isMember(eid)
+          && eventData(eid).status == 'settling'
+          && resource.data.toUid == request.auth.uid
+          && resource.data.status == 'sent'
+          && request.resource.data.status == 'confirmed'
+          && request.resource.data.confirmedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'confirmedAt'])
+          && getAfter(eventPath(eid)).data.pendingCount == eventData(eid).pendingCount - 1
+          && getAfter(eventPath(eid)).data.lastConfirmedTransferId == tid;
+
+        allow delete: if false;
+      }
     }
   }
 }
