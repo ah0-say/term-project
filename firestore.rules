@@ -126,6 +126,20 @@ service cloud.firestore {
         )
         && confirmedInThisBatchByMe(eid, request.resource.data.lastConfirmedTransferId);
 
+      // 0건 정산 직행(SPEC 4절, 5절): 방장만, open에서 settled로, pendingCount 0, settledAt 기록.
+      // 같은 batch의 transfers 생성은 "이벤트가 settling으로 바뀌어야 함" 규칙에 걸려 거절된다.
+      // 한계: Rules는 필요한 송금 건수를 계산할 수 없으므로, 송금이 필요한데도 방장이
+      // 0건이라고 주장하며 transfers 없이 직행하는 것은 막지 못한다(보고서 기재).
+      allow update: if isMember(eid)
+        && resource.data.ownerId == request.auth.uid
+        && resource.data.status == 'open'
+        && request.resource.data.status == 'settled'
+        && request.resource.data.pendingCount == 0
+        && request.resource.data.settledAt == request.time
+        && request.resource.data.settlementMode in ['pairwise', 'reduced']
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'settlementMode', 'pendingCount', 'settledAt']);
+
       allow delete: if false;
 
       // ---------- 멤버 ----------
