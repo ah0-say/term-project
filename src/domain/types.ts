@@ -69,6 +69,15 @@ export interface ExpenseInfo {
   readonly createdBy: string
 }
 
+// [Pattern:Adapter] Target: 송금 도메인 인터페이스
+export interface TransferInfo {
+  readonly id: string
+  readonly fromUid: string
+  readonly toUid: string
+  readonly amount: number
+  readonly status: TransferStatus
+}
+
 /** fromUid가 toUid에게 amount원을 보낸다. */
 export interface SettlementTransfer {
   fromUid: string
