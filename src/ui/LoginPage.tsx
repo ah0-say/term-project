@@ -4,7 +4,10 @@ import {
   signInWithEmailAndPassword,
   updateProfile,
 } from 'firebase/auth'
-import { auth } from '../data/firebase'
+import { FirebaseClient } from '../data/firebase'
+
+// [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
+const { auth } = FirebaseClient.getInstance()
 
 function toKoreanAuthError(code: string): string {
   switch (code) {

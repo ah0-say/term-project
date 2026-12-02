@@ -1,12 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom'
 import { onAuthStateChanged, type User } from 'firebase/auth'
-import { auth } from './data/firebase'
+import { FirebaseClient } from './data/firebase'
 import LoginPage from './ui/LoginPage'
 import EventListPage from './ui/EventListPage'
 import EventDetailPage from './ui/EventDetailPage'
 import JoinPage from './ui/JoinPage'
 import './App.css'
+
+// [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
+const { auth } = FirebaseClient.getInstance()
 
 /** 로그인하지 않았으면 로그인 화면으로 보내고, 원래 가려던 주소를 함께 넘긴다. */
 function RequireAuth({ user, children }: { user: User | null; children: ReactNode }) {

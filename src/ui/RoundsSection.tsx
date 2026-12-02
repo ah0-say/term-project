@@ -9,9 +9,12 @@ import {
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore'
-import { auth, db } from '../data/firebase'
+import { FirebaseClient } from '../data/firebase'
 import { splitEqual, validateExpenseShares } from '../domain/split'
 import type { ExpenseStatus, Shares } from '../domain/types'
+
+// [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
+const { auth, db } = FirebaseClient.getInstance()
 
 // 베이스라인: 화면, 입력 검사, Firestore 요청을 이 컴포넌트에 모아 둔다.
 // Repository, Strategy, Command 리팩터링은 before-refactor 태그 이후에 진행한다.
