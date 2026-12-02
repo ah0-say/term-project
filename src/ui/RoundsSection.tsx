@@ -2,8 +2,13 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { FirebaseClient } from '../data/firebase'
 import { roundRepository } from '../data/repositories'
 import type { RoundWithExpenses } from '../domain/repositories'
-import { splitEqual, validateExpenseShares } from '../domain/split'
-import type { Shares } from '../domain/types'
+import { computeShares, SPLIT_STRATEGIES, type SplitStrategy } from '../domain/strategies'
+import type { SplitType } from '../domain/types'
+
+const SPLIT_LABEL: Record<SplitType, string> = {
+  equal: '균등분할',
+  custom: '직접입력',
+}
 
 // [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
 const { auth } = FirebaseClient.getInstance()
@@ -53,7 +58,8 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
   const [expTitle, setExpTitle] = useState('')
   const [expAmount, setExpAmount] = useState('')
   const [expPayer, setExpPayer] = useState('')
-  const [expSplitType, setExpSplitType] = useState<'equal' | 'custom'>('equal')
+  // [Pattern: Strategy] Client: 사용자가 고른 분할 전략 객체를 들고 있다가 Context(computeShares)에 넘긴다.
+  const [splitStrategy, setSplitStrategy] = useState<SplitStrategy>(SPLIT_STRATEGIES[0])
   const [expCustom, setExpCustom] = useState<Record<string, string>>({})
   const [expError, setExpError] = useState<string | null>(null)
   const [savingExpense, setSavingExpense] = useState(false)
@@ -132,7 +138,7 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
     setExpTitle('')
     setExpAmount('')
     setExpPayer(round.participantIds.includes(myUid) ? myUid : (round.participantIds[0] ?? ''))
-    setExpSplitType('equal')
+    setSplitStrategy(SPLIT_STRATEGIES[0])
     setExpCustom({})
     setExpError(null)
   }
@@ -160,28 +166,13 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
       return
     }
 
-    let shares: Shares
-    try {
-      if (expSplitType === 'equal') {
-        shares = splitEqual(amount, round.participantIds)
-      } else {
-        shares = {}
-        for (const uid of round.participantIds) {
-          const raw = (expCustom[uid] ?? '').trim()
-          shares[uid] = raw === '' ? 0 : Number(raw)
-        }
-      }
-    } catch (err) {
-      setExpError(err instanceof Error ? err.message : '분담액을 계산하지 못했습니다.')
+    // 분할 방식이 무엇이든 같은 호출이다. 분할과 저장 전 검사는 전략과 Context가 맡는다.
+    const result = computeShares(splitStrategy, amount, round.participantIds, expCustom)
+    if (!result.ok) {
+      setExpError(result.reason)
       return
     }
-
-    // 합계가 총액과 같은지는 Rules로 검사할 수 없으므로 저장 전에 도메인 함수로 막는다.
-    const check = validateExpenseShares(amount, shares, round.participantIds)
-    if (!check.ok) {
-      setExpError(check.reason)
-      return
-    }
+    const { shares } = result
 
     setSavingExpense(true)
     setExpError(null)
@@ -190,7 +181,7 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
         title,
         amount,
         payerId: expPayer,
-        splitType: expSplitType,
+        splitType: splitStrategy.type,
         shares,
         createdBy: myUid,
       })
@@ -329,14 +320,21 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
                     <label>
                       분할 방식
                       <select
-                        value={expSplitType}
-                        onChange={(e) => setExpSplitType(e.target.value as 'equal' | 'custom')}
+                        value={splitStrategy.type}
+                        onChange={(e) =>
+                          setSplitStrategy(
+                            SPLIT_STRATEGIES.find((s) => s.type === e.target.value) ?? SPLIT_STRATEGIES[0],
+                          )
+                        }
                       >
-                        <option value="equal">균등분할</option>
-                        <option value="custom">직접입력</option>
+                        {SPLIT_STRATEGIES.map((s) => (
+                          <option key={s.type} value={s.type}>
+                            {SPLIT_LABEL[s.type]}
+                          </option>
+                        ))}
                       </select>
                     </label>
-                    {expSplitType === 'custom' &&
+                    {splitStrategy.needsShareInputs &&
                       round.participantIds.map((u) => (
                         <label key={u}>
                           {nameOf(u)} 분담액(원)

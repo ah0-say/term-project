@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { eventRepository, roundRepository } from '../data/repositories'
 import { planSettlement } from '../domain/startSettlementPlan'
+import { SETTLEMENT_STRATEGIES, type SettlementStrategy } from '../domain/strategies'
 import type { ExpenseInfo, SettlementExpense, SettlementMode } from '../domain/types'
 
 // 베이스라인: 화면과 입력 검사를 이 컴포넌트에 모아 둔다.
@@ -46,7 +47,8 @@ type Props = {
 
 export default function StartSettlementSection({ eid, onStarted }: Props) {
   const [confirming, setConfirming] = useState(false)
-  const [mode, setMode] = useState<SettlementMode>('pairwise')
+  // [Pattern: Strategy] Client: 사용자가 고른 정산 전략 객체를 들고 있다가 Context(planSettlement)에 넘긴다.
+  const [strategy, setStrategy] = useState<SettlementStrategy>(SETTLEMENT_STRATEGIES[0])
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -58,7 +60,7 @@ export default function StartSettlementSection({ eid, onStarted }: Props) {
       // [Pattern: Repository] Client: 저장소 인터페이스로만 읽고 쓴다. Firestore 경로와 batch는 모른다.
       const rounds = await roundRepository.listWithExpenses(eid)
       const expenses = rounds.flatMap((round) => round.expenses.map(toSettlementExpense))
-      const plan = planSettlement(expenses, mode)
+      const plan = planSettlement(expenses, strategy)
       if (plan.transfers.length > MAX_TRANSFERS) {
         throw new InputError('송금 건수가 너무 많아 한 번에 정산을 시작할 수 없습니다.')
       }
@@ -94,15 +96,15 @@ export default function StartSettlementSection({ eid, onStarted }: Props) {
           </p>
           <fieldset disabled={starting}>
             <legend>정산 방식</legend>
-            {(Object.keys(MODE_LABEL) as SettlementMode[]).map((m) => (
-              <label key={m}>
+            {SETTLEMENT_STRATEGIES.map((s) => (
+              <label key={s.mode}>
                 <input
                   type="radio"
                   name="settlementMode"
-                  checked={mode === m}
-                  onChange={() => setMode(m)}
+                  checked={strategy === s}
+                  onChange={() => setStrategy(s)}
                 />{' '}
-                {MODE_LABEL[m]}
+                {MODE_LABEL[s.mode]}
               </label>
             ))}
           </fieldset>

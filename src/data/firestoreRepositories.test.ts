@@ -8,6 +8,7 @@ import {
   type TransferRepository,
 } from '../domain/repositories'
 import { planSettlement } from '../domain/startSettlementPlan'
+import { pairwiseSettlement, reducedSettlement } from '../domain/strategies'
 import {
   FirestoreEventRepository,
   FirestoreMemberRepository,
@@ -195,7 +196,7 @@ describe('EventRepository (Firestore 구현체)', () => {
         { amount: 30000, payerId: 'A', shares: { A: 10000, B: 10000, C: 10000 }, status: 'active' },
         { amount: 15000, payerId: 'B', shares: { A: 5000, B: 5000, C: 5000 }, status: 'active' },
       ],
-      'pairwise',
+      pairwiseSettlement,
     )
     await events.startSettlement(eid, plan)
 
@@ -209,7 +210,7 @@ describe('EventRepository (Firestore 구현체)', () => {
 
   it('startSettlement: 송금이 0건이면 transfers 없이 settled로 끝낸다', async () => {
     const eid = await eventWithMembers()
-    await events.startSettlement(eid, planSettlement([], 'reduced'))
+    await events.startSettlement(eid, planSettlement([], reducedSettlement))
 
     const event = stored(`events/${eid}`)
     expect(event).toMatchObject({ status: 'settled', settlementMode: 'reduced', pendingCount: 0 })
@@ -298,7 +299,7 @@ describe('TransferRepository (Firestore 구현체)', () => {
     const eid = await eventWithMembers()
     await events.startSettlement(
       eid,
-      planSettlement([{ amount: 30000, payerId: 'A', shares: { A: 10000, B: 10000, C: 10000 }, status: 'active' }], 'pairwise'),
+      planSettlement([{ amount: 30000, payerId: 'A', shares: { A: 10000, B: 10000, C: 10000 }, status: 'active' }], pairwiseSettlement),
     )
     const [b, c] = await transfers.listByEvent(eid)
     return { eid, b, c }
@@ -349,7 +350,7 @@ describe('저장소 협력: 화면 흐름 전체', () => {
 
     // StartSettlementSection과 같은 순서: 저장소에서 지출을 읽어 도메인으로 계산하고 저장소로 저장한다.
     const expenses = (await rounds.listWithExpenses(eid)).flatMap((r) => r.expenses)
-    await events.startSettlement(eid, planSettlement(expenses, 'pairwise'))
+    await events.startSettlement(eid, planSettlement(expenses, pairwiseSettlement))
 
     const list = await transfers.listByEvent(eid)
     expect(list.map((t) => `${t.fromUid}→${t.toUid} ${t.amount}`)).toEqual(['B→A 15000', 'C→A 10000', 'C→B 5000'])

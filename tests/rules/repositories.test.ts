@@ -7,6 +7,7 @@ import {
   FirestoreTransferRepository,
 } from '../../src/data/firestoreRepositories.ts'
 import { planSettlement } from '../../src/domain/startSettlementPlan.ts'
+import { pairwiseSettlement } from '../../src/domain/strategies.ts'
 import { dbAs, MEMBER, MEMBER2, OUTSIDER, OWNER, setupRulesEnv } from './helpers.ts'
 
 // 화면이 쓰는 Firestore 저장소 구현체를 실제 에뮬레이터와 firestore.rules 위에서 실행한다.
@@ -84,12 +85,12 @@ describe('Firestore 저장소 구현체 + Rules', () => {
     const eid = await createEvent()
     await addLunch(eid)
     const expenses = (await reposAs(MEMBER).rounds.listWithExpenses(eid)).flatMap((r) => r.expenses)
-    await assertFails(reposAs(MEMBER).events.startSettlement(eid, planSettlement(expenses, 'pairwise')))
+    await assertFails(reposAs(MEMBER).events.startSettlement(eid, planSettlement(expenses, pairwiseSettlement)))
   })
 
   it('[방장] 0건 EventRepository.startSettlement → 허용(settled 직행)', async () => {
     const eid = await createEvent()
-    await assertSucceeds(reposAs(OWNER).events.startSettlement(eid, planSettlement([], 'pairwise')))
+    await assertSucceeds(reposAs(OWNER).events.startSettlement(eid, planSettlement([], pairwiseSettlement)))
     expect((await reposAs(OWNER).events.findById(eid))?.status).toBe('settled')
   })
 
@@ -98,7 +99,7 @@ describe('Firestore 저장소 구현체 + Rules', () => {
     await addLunch(eid)
     const owner = reposAs(OWNER)
     const expenses = (await owner.rounds.listWithExpenses(eid)).flatMap((r) => r.expenses)
-    await assertSucceeds(owner.events.startSettlement(eid, planSettlement(expenses, 'pairwise')))
+    await assertSucceeds(owner.events.startSettlement(eid, planSettlement(expenses, pairwiseSettlement)))
 
     // MEMBER가 결제했으므로 OWNER→MEMBER, MEMBER2→MEMBER 두 건.
     const list = await owner.transfers.listByEvent(eid)
@@ -119,7 +120,7 @@ describe('Firestore 저장소 구현체 + Rules', () => {
     await addLunch(eid)
     const owner = reposAs(OWNER)
     const expenses = (await owner.rounds.listWithExpenses(eid)).flatMap((r) => r.expenses)
-    await owner.events.startSettlement(eid, planSettlement(expenses, 'pairwise'))
+    await owner.events.startSettlement(eid, planSettlement(expenses, pairwiseSettlement))
     const [t] = await owner.transfers.listByEvent(eid)
     await reposAs(t.fromUid).transfers.markSent(eid, t.id)
     // 받는 사람은 MEMBER. 보낸 사람이 직접 확인하려 하면 거절된다.
