@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { collection, doc, getDoc, getDocs, orderBy, query } from 'firebase/firestore'
 import { auth, db } from '../data/firebase'
 import StartSettlementSection from './StartSettlementSection'
+import TransferSection from './TransferSection'
 
 // 베이스라인: 화면과 Firestore 요청을 이 컴포넌트에 모아 둔다.
 
@@ -151,6 +152,10 @@ export default function EventDetailPage() {
 
       {isOwner && event.status === 'open' && (
         <StartSettlementSection eid={eid} onStarted={() => void load(true)} />
+      )}
+
+      {event.status === 'settling' && auth.currentUser && (
+        <TransferSection eid={eid} me={auth.currentUser.uid} members={members} />
       )}
 
       <section>
