@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { collection, getDocs } from 'firebase/firestore'
+import { collection, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { db } from '../data/firebase'
 import type { TransferStatus } from '../domain/types'
 
@@ -38,6 +38,9 @@ export default function TransferSection({ eid, me, members }: Props) {
   const [transfers, setTransfers] = useState<Transfer[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  // 저장 중인 송금 id와 저장 실패 메시지.
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const loadTransfers = useCallback(async () => {
     setLoading(true)
@@ -70,7 +73,30 @@ export default function TransferSection({ eid, me, members }: Props) {
     void loadTransfers()
   }, [loadTransfers])
 
-  const nameOf = (uid: string) => members.find((m) => m.uid === uid)?.displayName ?? '알 수 없음'
+  // 보내는 사람: pending → sent. 되돌릴 수 없으므로 체크한 뒤에는 바꿀 수 없다.
+  async function handleSent(t: Transfer) {
+    if (busyId) return
+    setBusyId(t.id)
+    setActionError(null)
+    try {
+      await updateDoc(doc(db, 'events', eid, 'transfers', t.id), {
+        status: 'sent',
+        sentAt: serverTimestamp(),
+      })
+      await loadTransfers()
+    } catch (err) {
+      console.error(err)
+      setActionError(
+        errorCode(err) === 'permission-denied'
+          ? '송금 완료로 바꿀 수 없습니다. 이미 처리됐거나 권한이 없습니다. 화면을 새로고침해 주세요.'
+          : '송금 완료를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+      )
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const nameOf =(uid: string) => members.find((m) => m.uid === uid)?.displayName ?? '알 수 없음'
 
   if (loading) {
     return (
@@ -100,6 +126,11 @@ export default function TransferSection({ eid, me, members }: Props) {
 
   return (
     <section>
+      {actionError && (
+        <p className="error" role="alert">
+          {actionError}
+        </p>
+      )}
       <h2>내가 보낼 돈</h2>
       {outgoing.length === 0 ? (
         <p className="muted">보낼 송금 없음</p>
@@ -109,6 +140,18 @@ export default function TransferSection({ eid, me, members }: Props) {
             <li key={t.id}>
               {nameOf(t.toUid)}에게 <strong>{formatWon(t.amount)}</strong>
               <span className="muted"> · {TRANSFER_STATUS_LABEL[t.status]}</span>
+              {t.status === 'pending' && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={false}
+                    disabled={busyId !== null}
+                    onChange={() => void handleSent(t)}
+                  />{' '}
+                  송금 완료 {busyId === t.id && '(저장 중…)'}
+                  <span className="muted"> 체크하면 되돌릴 수 없습니다.</span>
+                </label>
+              )}
             </li>
           ))}
         </ul>
