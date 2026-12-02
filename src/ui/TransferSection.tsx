@@ -7,10 +7,11 @@ import {
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore'
-import { db } from '../data/firebase'
 import { applyTransferConfirmed } from '../domain/status'
 import type { EventStatus, TransferStatus } from '../domain/types'
+import { FirebaseClient } from '../data/firebase'
 
+const { db } = FirebaseClient.getInstance()
 // 베이스라인: 화면과 Firestore 요청을 이 컴포넌트에 모아 둔다.
 
 type Transfer = {

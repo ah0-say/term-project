@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { collection, doc, getDocs, serverTimestamp, writeBatch } from 'firebase/firestore'
-import { db } from '../data/firebase'
 import { planSettlement } from '../domain/startSettlementPlan'
 import type { SettlementExpense, SettlementMode } from '../domain/types'
+import { FirebaseClient } from '../data/firebase'
+
+const { db } = FirebaseClient.getInstance()
 
 // 베이스라인: 화면, 입력 검사, Firestore 요청을 이 컴포넌트에 모아 둔다.
 // 정산 시작(SPEC 4절): events 갱신과 transfers 생성을 한 번의 writeBatch로 처리한다.

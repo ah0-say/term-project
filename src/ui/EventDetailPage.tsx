@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { collection, doc, getDoc, getDocs, orderBy, query } from 'firebase/firestore'
-import { auth, db } from '../data/firebase'
+import { FirebaseClient } from '../data/firebase'
+import RoundsSection from './RoundsSection'
 import StartSettlementSection from './StartSettlementSection'
 import TransferSection from './TransferSection'
+
+// [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
+const { auth, db } = FirebaseClient.getInstance()
 
 // 베이스라인: 화면과 Firestore 요청을 이 컴포넌트에 모아 둔다.
 
@@ -118,7 +122,7 @@ export default function EventDetailPage() {
   const isOwner = event.ownerId === auth.currentUser?.uid
 
   return (
-    <main className="card">
+    <main className="card wide">
       <Link to="/">← 이벤트 목록</Link>
       <h1>{event.name}</h1>
       <p>
@@ -150,6 +154,13 @@ export default function EventDetailPage() {
         </section>
       )}
 
+      <RoundsSection
+        eid={eid}
+        members={members.map((m) => ({ uid: m.uid, displayName: m.displayName }))}
+        isOwner={isOwner}
+        editable={event.status === 'open'}
+      />
+
       {isOwner && event.status === 'open' && (
         <StartSettlementSection eid={eid} onStarted={() => void load(true)} />
       )}
@@ -169,11 +180,6 @@ export default function EventDetailPage() {
           readOnly={event.status === 'settled'}
         />
       )}
-
-      <section>
-        <h2>차수와 지출</h2>
-        <p className="muted">준비 중입니다.</p>
-      </section>
     </main>
   )
 }
