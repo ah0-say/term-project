@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { collection, doc, getDoc, getDocs, orderBy, query } from 'firebase/firestore'
 import { auth, db } from '../data/firebase'
+import StartSettlementSection from './StartSettlementSection'
 
 // 베이스라인: 화면과 Firestore 요청을 이 컴포넌트에 모아 둔다.
 
@@ -39,8 +40,9 @@ export default function EventDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [copyMessage, setCopyMessage] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  // silent면 로딩 화면 없이 다시 읽는다(화면 상태를 유지한 채 갱신할 때).
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
     setError(null)
     try {
       const eventSnap = await getDoc(doc(db, 'events', eid))
@@ -75,7 +77,7 @@ export default function EventDetailPage() {
         setError('이벤트를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')
       }
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }, [eid])
 
@@ -145,6 +147,10 @@ export default function EventDetailPage() {
           </button>
           {copyMessage && <p className="muted">{copyMessage}</p>}
         </section>
+      )}
+
+      {isOwner && event.status === 'open' && (
+        <StartSettlementSection eid={eid} onStarted={() => void load(true)} />
       )}
 
       <section>
