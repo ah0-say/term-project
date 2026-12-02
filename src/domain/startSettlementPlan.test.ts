@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { splitEqual } from './split'
 import { planSettlement } from './startSettlementPlan'
-import type { SettlementExpense, SettlementMode } from './types'
+import { pairwiseSettlement, reducedSettlement, type SettlementStrategy } from './strategies'
+import type { SettlementExpense } from './types'
 
 function expense(
   amount: number,
@@ -20,7 +21,7 @@ describe('정산 시작 서비스: SPEC 테스트 예시 1', () => {
   const expenses = [lunch, cafe]
 
   it('쌍별 상계는 3건, settling, pendingCount 3', () => {
-    expect(planSettlement(expenses, 'pairwise')).toEqual({
+    expect(planSettlement(expenses, pairwiseSettlement)).toEqual({
       settlementMode: 'pairwise',
       status: 'settling',
       pendingCount: 3,
@@ -33,7 +34,7 @@ describe('정산 시작 서비스: SPEC 테스트 예시 1', () => {
   })
 
   it('횟수 줄이기는 C→A 15000 한 건, pendingCount 1', () => {
-    expect(planSettlement(expenses, 'reduced')).toEqual({
+    expect(planSettlement(expenses, reducedSettlement)).toEqual({
       settlementMode: 'reduced',
       status: 'settling',
       pendingCount: 1,
@@ -46,7 +47,7 @@ describe('정산 시작 서비스: SPEC 테스트 예시 2', () => {
   const expenses = [lunch, cafe, third]
 
   it('쌍별 상계: B→A 15000, C→A 10000, C→B 5000', () => {
-    const plan = planSettlement(expenses, 'pairwise')
+    const plan = planSettlement(expenses, pairwiseSettlement)
     expect(plan.transfers).toEqual([
       { fromUid: 'B', toUid: 'A', amount: 15000 },
       { fromUid: 'C', toUid: 'A', amount: 10000 },
@@ -56,7 +57,7 @@ describe('정산 시작 서비스: SPEC 테스트 예시 2', () => {
   })
 
   it('횟수 줄이기: B→A 10000, C→A 15000', () => {
-    const plan = planSettlement(expenses, 'reduced')
+    const plan = planSettlement(expenses, reducedSettlement)
     expect(plan.transfers).toEqual([
       { fromUid: 'B', toUid: 'A', amount: 10000 },
       { fromUid: 'C', toUid: 'A', amount: 15000 },
@@ -67,12 +68,12 @@ describe('정산 시작 서비스: SPEC 테스트 예시 2', () => {
 
 describe('정산 시작 서비스: 공통', () => {
   it('취소된 지출은 제외한다', () => {
-    const plan = planSettlement([lunch, cafe, { ...third, status: 'cancelled' }], 'pairwise')
-    expect(plan.transfers).toEqual(planSettlement([lunch, cafe], 'pairwise').transfers)
+    const plan = planSettlement([lunch, cafe, { ...third, status: 'cancelled' }], pairwiseSettlement)
+    expect(plan.transfers).toEqual(planSettlement([lunch, cafe], pairwiseSettlement).transfers)
   })
 
   it('송금이 0건이면 바로 settled, pendingCount 0', () => {
-    expect(planSettlement([{ ...lunch, status: 'cancelled' }], 'pairwise')).toEqual({
+    expect(planSettlement([{ ...lunch, status: 'cancelled' }], pairwiseSettlement)).toEqual({
       settlementMode: 'pairwise',
       status: 'settled',
       pendingCount: 0,
@@ -81,6 +82,6 @@ describe('정산 시작 서비스: 공통', () => {
   })
 
   it('알 수 없는 정산 방식은 거부한다', () => {
-    expect(() => planSettlement([lunch], 'greedy' as SettlementMode)).toThrow()
+    expect(() => planSettlement([lunch], { mode: 'greedy' } as unknown as SettlementStrategy)).toThrow()
   })
 })
