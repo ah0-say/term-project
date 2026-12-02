@@ -12,15 +12,15 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore'
+import { EventDocAdapter } from '../data/adapters'
 import { FirebaseClient } from '../data/firebase'
+import type { EventStatus } from '../domain/types'
 
 // [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
 const { auth, db } = FirebaseClient.getInstance()
 
 // 베이스라인: 화면, 입력 검사, Firestore 요청을 이 컴포넌트에 모아 둔다.
 // Repository, Adapter 리팩터링은 before-refactor 태그 이후에 진행한다.
-
-type EventStatus = 'open' | 'settling' | 'settled'
 
 type EventItem = {
   id: string
@@ -83,13 +83,14 @@ export default function EventListPage({ displayName }: Props) {
           if (!eventRef) return null
           const eventSnap = await getDoc(eventRef)
           if (!eventSnap.exists()) return null
-          const data = eventSnap.data()
+          // [Pattern:Adapter] Client: Firestore 문서를 Adapter로 감싸 도메인 인터페이스로만 다룬다.
+          const event = new EventDocAdapter(eventSnap)
           const item: EventItem = {
-            id: eventSnap.id,
-            name: String(data.name ?? ''),
-            status: data.status as EventStatus,
-            isOwner: data.ownerId === user.uid,
-            createdAtMs: data.createdAt?.toMillis?.() ?? 0,
+            id: event.id,
+            name: event.name,
+            status: event.status,
+            isOwner: event.ownerId === user.uid,
+            createdAtMs: event.createdAtMs,
           }
           return item
         }),

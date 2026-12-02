@@ -24,6 +24,51 @@ export interface SettlementExpense {
   status: ExpenseStatus
 }
 
+export type MemberRole = 'owner' | 'member'
+
+export type SplitType = 'equal' | 'custom'
+
+// 아래 네 인터페이스는 화면과 계산이 아는 도메인 모양이다. 저장 형식(Firestore 문서)은 모른다.
+// src/data의 Adapter 클래스가 Firestore 문서를 이 모양으로 바꿔 준다.
+
+// [Pattern:Adapter] Target: 이벤트 도메인 인터페이스
+export interface EventInfo {
+  readonly id: string
+  readonly name: string
+  readonly status: EventStatus
+  readonly ownerId: string
+  readonly inviteCode: string
+  /** 생성 시각(밀리초). 서버 시간이 아직 없으면 0. */
+  readonly createdAtMs: number
+}
+
+// [Pattern:Adapter] Target: 멤버 도메인 인터페이스
+export interface MemberInfo {
+  readonly uid: string
+  readonly displayName: string
+  readonly role: MemberRole
+}
+
+// [Pattern:Adapter] Target: 차수 도메인 인터페이스
+export interface RoundInfo {
+  readonly id: string
+  readonly title: string
+  readonly order: number
+  readonly participantIds: readonly string[]
+}
+
+// [Pattern:Adapter] Target: 지출 도메인 인터페이스
+export interface ExpenseInfo {
+  readonly id: string
+  readonly title: string
+  readonly amount: number
+  readonly payerId: string
+  readonly splitType: SplitType
+  readonly shares: Shares
+  readonly status: ExpenseStatus
+  readonly createdBy: string
+}
+
 /** fromUid가 toUid에게 amount원을 보낸다. */
 export interface SettlementTransfer {
   fromUid: string
