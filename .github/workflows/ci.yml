@@ -17,3 +17,22 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test
+
+  # 에뮬레이터는 Java가 필요해서 별도 job으로 분리한다.
+  # 에뮬레이터가 firestore.rules를 읽으며 문법 오류가 있으면 시작 단계에서 실패한다.
+  # test:rules 스크립트가 생기면 --if-present 덕분에 자동으로 함께 실행된다.
+  rules-emulator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      # demo- 프로젝트 ID는 로그인과 실제 프로젝트 없이 에뮬레이터만 쓰겠다는 뜻이다.
+      - run: npx firebase emulators:exec --only firestore --project demo-nbbang-ci "npm run test:rules --if-present"
