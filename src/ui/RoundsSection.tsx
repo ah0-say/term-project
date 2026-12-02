@@ -1,24 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import {
-  addDoc,
-  collection,
-  doc,
-  getDocs,
-  orderBy,
-  query,
-  serverTimestamp,
-  updateDoc,
-} from 'firebase/firestore'
-import { ExpenseDocAdapter, RoundDocAdapter } from '../data/adapters'
 import { FirebaseClient } from '../data/firebase'
+import { roundRepository } from '../data/repositories'
+import type { RoundWithExpenses } from '../domain/repositories'
 import { splitEqual, validateExpenseShares } from '../domain/split'
-import type { ExpenseInfo, RoundInfo, Shares } from '../domain/types'
+import type { Shares } from '../domain/types'
 
 // [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
-const { auth, db } = FirebaseClient.getInstance()
+const { auth } = FirebaseClient.getInstance()
 
-// 베이스라인: 화면, 입력 검사, Firestore 요청을 이 컴포넌트에 모아 둔다.
-// Repository, Strategy, Command 리팩터링은 before-refactor 태그 이후에 진행한다.
+// 베이스라인: 화면과 입력 검사를 이 컴포넌트에 모아 둔다. 저장은 RoundRepository가 한다.
+// Strategy, Command 리팩터링은 이후에 진행한다.
 
 export type MemberInfo = {
   uid: string
@@ -33,9 +24,7 @@ type Props = {
   editable: boolean
 }
 
-type Round = RoundInfo & {
-  expenses: ExpenseInfo[]
-}
+type Round = RoundWithExpenses
 
 function errorCode(err: unknown): string {
   return (err as { code?: string }).code ?? ''
@@ -75,23 +64,8 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
     setLoading(true)
     setLoadError(null)
     try {
-      const roundSnap = await getDocs(
-        query(collection(db, 'events', eid, 'rounds'), orderBy('order')),
-      )
-      const list = await Promise.all(
-        roundSnap.docs.map(async (r) => {
-          const expSnap = await getDocs(
-            query(collection(db, 'events', eid, 'rounds', r.id, 'expenses'), orderBy('createdAt')),
-          )
-          // [Pattern:Adapter] Client: Firestore 문서를 Adapter로 감싸 도메인 인터페이스로만 다룬다.
-          const round: Round = {
-            ...new RoundDocAdapter(r),
-            expenses: expSnap.docs.map((x) => new ExpenseDocAdapter(x)),
-          }
-          return round
-        }),
-      )
-      setRounds(list)
+      // [Pattern: Repository] Client: 저장소 인터페이스로만 읽고 쓴다. Firestore 경로와 쿼리는 모른다.
+      setRounds(await roundRepository.listWithExpenses(eid))
     } catch (err) {
       console.error(err)
       setLoadError('차수와 지출을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')
@@ -132,12 +106,11 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
       // members 순서대로 정렬해 균등분할의 나머지 배분 순서를 안정적으로 만든다.
       const participantIds = members.map((m) => m.uid).filter((u) => roundParticipants.includes(u))
       const nextOrder = rounds.length === 0 ? 1 : Math.max(...rounds.map((r) => r.order)) + 1
-      await addDoc(collection(db, 'events', eid, 'rounds'), {
+      await roundRepository.addRound(eid, {
         title,
         order: nextOrder,
         participantIds,
         createdBy: myUid,
-        createdAt: serverTimestamp(),
       })
       setRoundTitle('')
       setRoundParticipants([])
@@ -213,15 +186,13 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
     setSavingExpense(true)
     setExpError(null)
     try {
-      await addDoc(collection(db, 'events', eid, 'rounds', round.id, 'expenses'), {
+      await roundRepository.addExpense(eid, round.id, {
         title,
         amount,
         payerId: expPayer,
         splitType: expSplitType,
         shares,
-        status: 'active',
         createdBy: myUid,
-        createdAt: serverTimestamp(),
       })
       setOpenRoundId(null)
       await load()
@@ -240,9 +211,7 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
   async function handleCancelExpense(roundId: string, expenseId: string) {
     setActionError(null)
     try {
-      await updateDoc(doc(db, 'events', eid, 'rounds', roundId, 'expenses', expenseId), {
-        status: 'cancelled',
-      })
+      await roundRepository.cancelExpense(eid, roundId, expenseId)
       await load()
     } catch (err) {
       console.error(err)

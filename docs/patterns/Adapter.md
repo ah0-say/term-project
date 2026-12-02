@@ -171,6 +171,8 @@ classDiagram
 | `EventDocAdapter`, `MemberDocAdapter`, `RoundDocAdapter`, `ExpenseDocAdapter` | Adapter. 문서를 받아 Target을 구현한다. 기본값, 정규화, 거부를 여기서만 한다 | `src/data/adapters.ts` | `// [Pattern:Adapter] Adapter` |
 | `EventDetailPage`, `EventListPage`, `RoundsSection` | Client. 문서를 Adapter로 감싸고 이후에는 도메인 인터페이스로만 다룬다 | `src/ui/` | `// [Pattern:Adapter] Client` |
 
+> #25(Repository) 이후: Firestore 조회가 화면에서 저장소 구현체로 옮겨 가면서 Adapter의 Client도 `src/data/firestoreRepositories.ts`가 되었다. 화면은 저장소가 돌려준 도메인 객체만 받는다. 송금용 `TransferDocAdapter`도 이때 추가했다. 자세한 내용은 [Repository.md](Repository.md).
+
 협력 흐름(상세 화면 예):
 1. `EventDetailPage.load`가 Firestore에서 `eventSnap`을 읽는다(Adaptee).
 2. `new EventDocAdapter(eventSnap)`이 `data()`를 해석해 `EventInfo`를 구현한 객체를 만든다. `status`가 모르는 값이면 `InvalidDocumentError`를 던지고, 화면의 기존 catch가 "이벤트를 불러오지 못했습니다"를 보여 준다.

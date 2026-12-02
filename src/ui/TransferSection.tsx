@@ -1,26 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  collection,
-  doc,
-  getDocs,
-  runTransaction,
-  serverTimestamp,
-  updateDoc,
-} from 'firebase/firestore'
-import { applyTransferConfirmed } from '../domain/status'
-import type { EventStatus, TransferStatus } from '../domain/types'
-import { FirebaseClient } from '../data/firebase'
+import { transferRepository } from '../data/repositories'
+import { TransferNotSentError } from '../domain/repositories'
+import type { TransferInfo, TransferStatus } from '../domain/types'
 
-const { db } = FirebaseClient.getInstance()
-// 베이스라인: 화면과 Firestore 요청을 이 컴포넌트에 모아 둔다.
+// 베이스라인: 화면을 이 컴포넌트에 모아 둔다. 저장은 TransferRepository가 한다.
 
-type Transfer = {
-  id: string
-  fromUid: string
-  toUid: string
-  amount: number
-  status: TransferStatus
-}
+type Transfer = TransferInfo
 
 type Props = {
   eid: string
@@ -61,17 +46,8 @@ export default function TransferSection({ eid, me, members, onEventChanged, read
     setLoading(true)
     setLoadError(null)
     try {
-      const snap = await getDocs(collection(db, 'events', eid, 'transfers'))
-      const list = snap.docs.map((d) => ({
-        id: d.id,
-        fromUid: String(d.data().fromUid ?? ''),
-        toUid: String(d.data().toUid ?? ''),
-        amount: Number(d.data().amount ?? 0),
-        status: d.data().status as TransferStatus,
-      }))
-      // 표시 순서를 고정한다: (fromUid, toUid) 순.
-      list.sort((a, b) => (a.fromUid + a.toUid < b.fromUid + b.toUid ? -1 : 1))
-      setTransfers(list)
+      // [Pattern: Repository] Client: 저장소 인터페이스로만 읽고 쓴다. Firestore 경로와 트랜잭션은 모른다.
+      setTransfers(await transferRepository.listByEvent(eid))
     } catch (err) {
       console.error(err)
       setLoadError(
@@ -94,10 +70,7 @@ export default function TransferSection({ eid, me, members, onEventChanged, read
     setBusyId(t.id)
     setActionError(null)
     try {
-      await updateDoc(doc(db, 'events', eid, 'transfers', t.id), {
-        status: 'sent',
-        sentAt: serverTimestamp(),
-      })
+      await transferRepository.markSent(eid, t.id)
       await loadTransfers()
     } catch (err) {
       console.error(err)
@@ -111,44 +84,18 @@ export default function TransferSection({ eid, me, members, onEventChanged, read
     }
   }
 
-  // 받는 사람: sent → confirmed (SPEC 4절). 같은 트랜잭션에서 events.pendingCount를 1 줄이고
-  // lastConfirmedTransferId를 기록하며, 0이 되면 settled와 settledAt을 함께 쓴다.
-  // 동시에 다른 송금이 확인돼도 트랜잭션이 읽은 값을 다시 확인하므로 건수가 어긋나지 않는다.
+  // 받는 사람: sent → confirmed (SPEC 4절). pendingCount 감소와 완료 전환은 저장소가 한 트랜잭션으로 처리한다.
   async function handleConfirmed(t: Transfer) {
     if (busyId) return
     setBusyId(t.id)
     setActionError(null)
     try {
-      const eventRef = doc(db, 'events', eid)
-      const transferRef = doc(eventRef, 'transfers', t.id)
-      await runTransaction(db, async (tx) => {
-        const [eventSnap, transferSnap] = await Promise.all([tx.get(eventRef), tx.get(transferRef)])
-        if (transferSnap.data()?.status !== 'sent') {
-          throw new Error('NOT_SENT')
-        }
-        // increment 대신 읽은 값에서 1을 뺀 값을 직접 쓴다.
-        const next = applyTransferConfirmed({
-          status: eventSnap.data()?.status as EventStatus,
-          pendingCount: Number(eventSnap.data()?.pendingCount),
-        })
-        tx.update(transferRef, { status: 'confirmed', confirmedAt: serverTimestamp() })
-        tx.update(
-          eventRef,
-          next.status === 'settled'
-            ? {
-                pendingCount: next.pendingCount,
-                status: 'settled',
-                settledAt: serverTimestamp(),
-                lastConfirmedTransferId: t.id,
-              }
-            : { pendingCount: next.pendingCount, lastConfirmedTransferId: t.id },
-        )
-      })
+      await transferRepository.confirm(eid, t.id)
       await loadTransfers()
       onEventChanged()
     } catch (err) {
       console.error(err)
-      if (err instanceof Error && err.message === 'NOT_SENT') {
+      if (err instanceof TransferNotSentError) {
         setActionError('아직 보낸 사람이 송금 완료를 표시하지 않았습니다. 화면을 새로고침해 주세요.')
         void loadTransfers()
       } else if (errorCode(err) === 'permission-denied') {

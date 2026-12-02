@@ -1,13 +1,10 @@
 import { useState } from 'react'
-import { collection, doc, getDocs, serverTimestamp, writeBatch } from 'firebase/firestore'
+import { eventRepository, roundRepository } from '../data/repositories'
 import { planSettlement } from '../domain/startSettlementPlan'
-import type { SettlementExpense, SettlementMode } from '../domain/types'
-import { FirebaseClient } from '../data/firebase'
+import type { ExpenseInfo, SettlementExpense, SettlementMode } from '../domain/types'
 
-const { db } = FirebaseClient.getInstance()
-
-// 베이스라인: 화면, 입력 검사, Firestore 요청을 이 컴포넌트에 모아 둔다.
-// 정산 시작(SPEC 4절): events 갱신과 transfers 생성을 한 번의 writeBatch로 처리한다.
+// 베이스라인: 화면과 입력 검사를 이 컴포넌트에 모아 둔다.
+// 정산 시작(SPEC 4절): events 갱신과 transfers 생성은 EventRepository가 한 번의 writeBatch로 처리한다.
 
 /** writeBatch는 한 번에 500건까지라서 events 1건을 포함해 여유를 두고 제한한다. */
 const MAX_TRANSFERS = 400
@@ -24,27 +21,21 @@ function errorCode(err: unknown): string {
   return (err as { code?: string }).code ?? ''
 }
 
-/** Firestore에서 읽은 지출은 타입이 보장되지 않으므로 계산 전에 검사한다. */
-function toSettlementExpense(data: Record<string, unknown>): SettlementExpense {
-  const { amount, payerId, shares, status } = data
-  if (status !== 'active' && status !== 'cancelled') {
-    throw new InputError('지출 상태가 올바르지 않은 데이터가 있어 정산을 시작할 수 없습니다.')
-  }
-  // 취소된 지출은 계산에서 제외되므로 모양만 맞으면 된다.
-  const shareMap = (shares ?? {}) as Record<string, unknown>
-  const values = Object.values(shareMap)
-  if (
-    typeof payerId !== 'string' ||
-    !Number.isSafeInteger(amount) ||
-    values.some((v) => !Number.isSafeInteger(v) || (v as number) < 0)
-  ) {
+/**
+ * 저장된 지출은 Rules가 shares 합계와 정수 여부를 검사하지 못하므로 계산 전에 검사한다.
+ * 타입(문자열, 상태 값)은 ExpenseDocAdapter가 이미 정리했다.
+ */
+function toSettlementExpense(expense: ExpenseInfo): SettlementExpense {
+  const { amount, payerId, shares, status } = expense
+  const values = Object.values(shares)
+  if (!Number.isSafeInteger(amount) || values.some((v) => !Number.isSafeInteger(v) || v < 0)) {
     throw new InputError('금액 형식이 올바르지 않은 지출이 있어 정산을 시작할 수 없습니다.')
   }
-  const sum = (values as number[]).reduce((a, b) => a + b, 0)
+  const sum = values.reduce((a, b) => a + b, 0)
   if (status === 'active' && sum !== amount) {
     throw new InputError('분담 합계가 총액과 다른 지출이 있어 정산을 시작할 수 없습니다.')
   }
-  return { amount: amount as number, payerId, shares: shareMap as Record<string, number>, status }
+  return { amount, payerId, shares, status }
 }
 
 type Props = {
@@ -64,42 +55,14 @@ export default function StartSettlementSection({ eid, onStarted }: Props) {
     setStarting(true)
     setError(null)
     try {
-      const roundSnap = await getDocs(collection(db, 'events', eid, 'rounds'))
-      const expenseSnaps = await Promise.all(
-        roundSnap.docs.map((round) => getDocs(collection(round.ref, 'expenses'))),
-      )
-      const expenses = expenseSnaps.flatMap((snap) => snap.docs.map((d) => toSettlementExpense(d.data())))
+      // [Pattern: Repository] Client: 저장소 인터페이스로만 읽고 쓴다. Firestore 경로와 batch는 모른다.
+      const rounds = await roundRepository.listWithExpenses(eid)
+      const expenses = rounds.flatMap((round) => round.expenses.map(toSettlementExpense))
       const plan = planSettlement(expenses, mode)
       if (plan.transfers.length > MAX_TRANSFERS) {
         throw new InputError('송금 건수가 너무 많아 한 번에 정산을 시작할 수 없습니다.')
       }
-
-      const eventRef = doc(db, 'events', eid)
-      const batch = writeBatch(db)
-      if (plan.status === 'settled') {
-        // 송금이 0건이면 transfers 없이 바로 완료한다(SPEC 4절 0건 직행).
-        batch.update(eventRef, {
-          status: 'settled',
-          settlementMode: mode,
-          pendingCount: 0,
-          settledAt: serverTimestamp(),
-        })
-      } else {
-        batch.update(eventRef, {
-          status: 'settling',
-          settlementMode: mode,
-          pendingCount: plan.pendingCount,
-        })
-        for (const t of plan.transfers) {
-          batch.set(doc(collection(eventRef, 'transfers')), {
-            fromUid: t.fromUid,
-            toUid: t.toUid,
-            amount: t.amount,
-            status: 'pending',
-          })
-        }
-      }
-      await batch.commit()
+      await eventRepository.startSettlement(eid, plan)
       setConfirming(false)
       onStarted()
     } catch (err) {

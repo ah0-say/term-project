@@ -1,26 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signOut } from 'firebase/auth'
-import {
-  collection,
-  collectionGroup,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  serverTimestamp,
-  where,
-  writeBatch,
-} from 'firebase/firestore'
-import { EventDocAdapter } from '../data/adapters'
 import { FirebaseClient } from '../data/firebase'
+import { eventRepository } from '../data/repositories'
 import type { EventStatus } from '../domain/types'
 
 // [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
-const { auth, db } = FirebaseClient.getInstance()
-
-// 베이스라인: 화면, 입력 검사, Firestore 요청을 이 컴포넌트에 모아 둔다.
-// Repository, Adapter 리팩터링은 before-refactor 태그 이후에 진행한다.
+const { auth } = FirebaseClient.getInstance()
 
 type EventItem = {
   id: string
@@ -73,29 +59,15 @@ export default function EventListPage({ displayName }: Props) {
     setLoading(true)
     setLoadError(null)
     try {
-      // 내가 멤버인 이벤트: members 컬렉션 그룹에서 uid가 나인 문서를 찾고, 상위 이벤트를 읽는다.
-      const memberSnap = await getDocs(
-        query(collectionGroup(db, 'members'), where('uid', '==', user.uid)),
-      )
-      const items = await Promise.all(
-        memberSnap.docs.map(async (memberDoc) => {
-          const eventRef = memberDoc.ref.parent.parent
-          if (!eventRef) return null
-          const eventSnap = await getDoc(eventRef)
-          if (!eventSnap.exists()) return null
-          // [Pattern:Adapter] Client: Firestore 문서를 Adapter로 감싸 도메인 인터페이스로만 다룬다.
-          const event = new EventDocAdapter(eventSnap)
-          const item: EventItem = {
-            id: event.id,
-            name: event.name,
-            status: event.status,
-            isOwner: event.ownerId === user.uid,
-            createdAtMs: event.createdAtMs,
-          }
-          return item
-        }),
-      )
-      const list = items.filter((item): item is EventItem => item !== null)
+      // [Pattern: Repository] Client: 저장소 인터페이스로만 읽는다. Firestore 경로와 쿼리는 모른다.
+      const mine = await eventRepository.findByMember(user.uid)
+      const list: EventItem[] = mine.map((event) => ({
+        id: event.id,
+        name: event.name,
+        status: event.status,
+        isOwner: event.ownerId === user.uid,
+        createdAtMs: event.createdAtMs,
+      }))
       list.sort((a, b) => b.createdAtMs - a.createdAtMs)
       setEvents(list)
     } catch (err) {
@@ -128,31 +100,14 @@ export default function EventListPage({ displayName }: Props) {
     setCreating(true)
     setCreateError(null)
     try {
-      // 이벤트 문서와 방장 멤버 문서를 한 batch로 만든다 (Rules가 같은 batch를 요구).
-      const eventRef = doc(collection(db, 'events'))
-      const inviteCode = makeInviteCode()
-      const batch = writeBatch(db)
-      batch.set(eventRef, {
+      const eid = await eventRepository.createWithOwner({
         name: trimmed,
         ownerId: user.uid,
-        inviteCode,
-        status: 'open',
-        pendingCount: 0,
-        settlementMode: 'pairwise',
-        lastConfirmedTransferId: null,
-        createdAt: serverTimestamp(),
-        settledAt: null,
+        ownerName: user.displayName ?? '이름 없음',
+        inviteCode: makeInviteCode(),
       })
-      batch.set(doc(eventRef, 'members', user.uid), {
-        uid: user.uid,
-        displayName: user.displayName ?? '이름 없음',
-        role: 'owner',
-        inviteCode,
-        joinedAt: serverTimestamp(),
-      })
-      await batch.commit()
       setNewName('')
-      navigate(`/events/${eventRef.id}`)
+      navigate(`/events/${eid}`)
     } catch (err) {
       console.error(err)
       setCreateError('이벤트를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.')
