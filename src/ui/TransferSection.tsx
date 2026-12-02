@@ -28,6 +28,8 @@ type Props = {
   members: { uid: string; displayName: string }[]
   /** 송금 확인으로 이벤트의 pendingCount나 status가 바뀐 뒤 호출한다. 부모가 이벤트를 다시 읽는다. */
   onEventChanged: () => void
+  /** 완료(settled)된 이벤트는 읽기 전용이라 송금 완료와 받았어요 동작을 숨긴다. */
+  readOnly?: boolean
 }
 
 const TRANSFER_STATUS_LABEL: Record<TransferStatus, string> = {
@@ -44,7 +46,7 @@ function formatWon(amount: number): string {
   return `${amount.toLocaleString('ko-KR')}원`
 }
 
-export default function TransferSection({ eid, me, members, onEventChanged }: Props) {
+export default function TransferSection({ eid, me, members, onEventChanged, readOnly = false }: Props) {
   const [transfers, setTransfers] = useState<Transfer[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -202,7 +204,7 @@ export default function TransferSection({ eid, me, members, onEventChanged }: Pr
             <li key={t.id}>
               {nameOf(t.toUid)}에게 <strong>{formatWon(t.amount)}</strong>
               <span className="muted"> · {TRANSFER_STATUS_LABEL[t.status]}</span>
-              {t.status === 'pending' && (
+              {!readOnly && t.status === 'pending' && (
                 <label>
                   <input
                     type="checkbox"
@@ -228,7 +230,7 @@ export default function TransferSection({ eid, me, members, onEventChanged }: Pr
             <li key={t.id}>
               {nameOf(t.fromUid)}에게서 <strong>{formatWon(t.amount)}</strong>
               <span className="muted"> · {TRANSFER_STATUS_LABEL[t.status]}</span>
-              {t.status === 'sent' && (
+              {!readOnly && t.status === 'sent' && (
                 <button type="button" disabled={busyId !== null} onClick={() => void handleConfirmed(t)}>
                   {busyId === t.id ? '저장 중…' : '받았어요'}
                 </button>

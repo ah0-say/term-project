@@ -154,12 +154,19 @@ export default function EventDetailPage() {
         <StartSettlementSection eid={eid} onStarted={() => void load(true)} />
       )}
 
-      {event.status === 'settling' && auth.currentUser && (
+      {event.status === 'settled' && (
+        <p className="muted" role="status">
+          정산이 끝난 이벤트입니다. 완료 보관함에 있으며 읽기만 할 수 있습니다.
+        </p>
+      )}
+
+      {event.status !== 'open' && auth.currentUser && (
         <TransferSection
           eid={eid}
           me={auth.currentUser.uid}
           members={members}
           onEventChanged={() => void load(true)}
+          readOnly={event.status === 'settled'}
         />
       )}
 
