@@ -31,15 +31,18 @@ VITE_FIREBASE_APP_ID=
 `.env.local`이 없어도 `npm run lint`, `npm run build`, `npm test`는 통과한다. 테스트는 Firebase를 쓰지 않고, 빌드는 값을 번들에 넣을 뿐 연결하지 않는다.
 그래서 CI에는 Firebase 환경 변수를 넣지 않는다.
 
-### 에뮬레이터
+### 에뮬레이터 Rules 테스트
 
-Firestore Rules를 에뮬레이터로 확인한다. Java가 `PATH`에 있어야 한다.
+**Java 21 이상이 필요하다.** Firebase 에뮬레이터는 Java로 실행되므로 `java -version`이 동작해야 한다.
+Java가 없으면 `Could not spawn java -version` 오류로 실패한다.
 
 ```bash
-npx firebase emulators:exec --only firestore --project demo-nbbang-ci "npm run test:rules --if-present"
+npm run test:rules
 ```
 
-에뮬레이터가 시작하면서 `firestore.rules`를 읽으므로 문법 오류가 있으면 이 단계에서 실패한다.
+`firebase.json`의 에뮬레이터 설정(auth 9099, firestore 8080)으로 에뮬레이터를 띄우고 `tests/rules`의 Vitest 테스트를 실행한 뒤 종료한다.
+프로젝트 ID는 `demo-nbbang`이라 로그인이나 실제 Firebase 프로젝트가 필요 없다. 8080, 9099 포트가 비어 있어야 한다.
+테스트 이름은 `[역할] 동작 → 허용/거절` 형식이다. `npm test`에는 포함되지 않는다.
 
 ## CI
 
@@ -48,11 +51,10 @@ npx firebase emulators:exec --only firestore --project demo-nbbang-ci "npm run t
 | job | 내용 |
 |---|---|
 | build-and-test | `npm ci`, `npm run lint`, `npm run build`, `npm test` |
-| rules-emulator | Java 21 설치 후 Firestore 에뮬레이터에서 Rules 로드 확인 (Java와 firebase-tools 필요) |
+| rules-emulator | Java 21 설치 후 `npm run test:rules` (Java와 firebase-tools 필요) |
 
 ### 알려진 한계
 
-- **Rules 테스트 코드가 아직 없다.** `tests/rules`와 `test:rules` 스크립트가 없어서, `rules-emulator` job은 Rules 파일이 에뮬레이터에 로드되는지만 확인한다. 허용과 거절 케이스(SPEC 7절)는 아직 자동 검증되지 않는다.
 - **`rules-emulator` job은 아직 GitHub Actions에서 실행해 보지 못했다.** 작성자의 PC에 Java가 없어 에뮬레이터를 로컬에서도 돌려 보지 못했다. 첫 실행이 실패하면 아래 항목을 먼저 의심한다. 해결 여부는 첫 실행 결과로 확인해 이 절을 고친다.
   - 에뮬레이터 jar 다운로드 실패(네트워크)
   - `--project`로 준 demo 프로젝트 ID와 `firebase.json` 설정 충돌
