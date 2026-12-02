@@ -51,6 +51,8 @@ export default function TransferSection({ eid, me, members, onEventChanged }: Pr
   // 저장 중인 송금 id와 저장 실패 메시지.
   const [busyId, setBusyId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  // 기본은 내 항목만 보이고, 토글하면 이벤트 전체 정산표를 보여 준다.
+  const [showAll, setShowAll] = useState(false)
 
   const loadTransfers = useCallback(async () => {
     setLoading(true)
@@ -235,6 +237,24 @@ export default function TransferSection({ eid, me, members, onEventChanged }: Pr
           ))}
         </ul>
       )}
+
+      <h2>전체 정산표</h2>
+      <button type="button" className="link" onClick={() => setShowAll((v) => !v)}>
+        {showAll ? '전체 정산표 숨기기' : '전체 정산표 보기'}
+      </button>
+      {showAll &&
+        (transfers.length === 0 ? (
+          <p className="muted">송금 내역이 없습니다.</p>
+        ) : (
+          <ul className="event-list">
+            {transfers.map((t) => (
+              <li key={t.id}>
+                {nameOf(t.fromUid)} → {nameOf(t.toUid)} <strong>{formatWon(t.amount)}</strong>
+                <span className="muted"> · {TRANSFER_STATUS_LABEL[t.status]}</span>
+              </li>
+            ))}
+          </ul>
+        ))}
     </section>
   )
 }
