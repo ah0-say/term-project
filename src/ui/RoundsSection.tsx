@@ -9,9 +9,10 @@ import {
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore'
+import { ExpenseDocAdapter, RoundDocAdapter } from '../data/adapters'
 import { FirebaseClient } from '../data/firebase'
 import { splitEqual, validateExpenseShares } from '../domain/split'
-import type { ExpenseStatus, Shares } from '../domain/types'
+import type { ExpenseInfo, RoundInfo, Shares } from '../domain/types'
 
 // [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
 const { auth, db } = FirebaseClient.getInstance()
@@ -32,23 +33,8 @@ type Props = {
   editable: boolean
 }
 
-type Expense = {
-  id: string
-  title: string
-  amount: number
-  payerId: string
-  splitType: 'equal' | 'custom'
-  shares: Shares
-  status: ExpenseStatus
-  createdBy: string
-}
-
-type Round = {
-  id: string
-  title: string
-  order: number
-  participantIds: string[]
-  expenses: Expense[]
+type Round = RoundInfo & {
+  expenses: ExpenseInfo[]
 }
 
 function errorCode(err: unknown): string {
@@ -97,25 +83,10 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
           const expSnap = await getDocs(
             query(collection(db, 'events', eid, 'rounds', r.id, 'expenses'), orderBy('createdAt')),
           )
-          const data = r.data()
+          // [Pattern:Adapter] Client: Firestore 문서를 Adapter로 감싸 도메인 인터페이스로만 다룬다.
           const round: Round = {
-            id: r.id,
-            title: String(data.title ?? ''),
-            order: Number(data.order ?? 0),
-            participantIds: (data.participantIds ?? []) as string[],
-            expenses: expSnap.docs.map((x) => {
-              const e = x.data()
-              return {
-                id: x.id,
-                title: String(e.title ?? ''),
-                amount: Number(e.amount ?? 0),
-                payerId: String(e.payerId ?? ''),
-                splitType: e.splitType === 'custom' ? 'custom' : 'equal',
-                shares: (e.shares ?? {}) as Shares,
-                status: e.status === 'cancelled' ? 'cancelled' : 'active',
-                createdBy: String(e.createdBy ?? ''),
-              }
-            }),
+            ...new RoundDocAdapter(r),
+            expenses: expSnap.docs.map((x) => new ExpenseDocAdapter(x)),
           }
           return round
         }),

@@ -1,28 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { collection, doc, getDoc, getDocs, orderBy, query } from 'firebase/firestore'
+import { EventDocAdapter, MemberDocAdapter } from '../data/adapters'
 import { FirebaseClient } from '../data/firebase'
+import type { EventInfo, EventStatus, MemberInfo } from '../domain/types'
 import RoundsSection from './RoundsSection'
 
 // [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
 const { auth, db } = FirebaseClient.getInstance()
 
 // 베이스라인: 화면과 Firestore 요청을 이 컴포넌트에 모아 둔다.
-
-type EventStatus = 'open' | 'settling' | 'settled'
-
-type EventInfo = {
-  name: string
-  status: EventStatus
-  ownerId: string
-  inviteCode: string
-}
-
-type Member = {
-  uid: string
-  displayName: string
-  role: 'owner' | 'member'
-}
 
 const STATUS_LABEL: Record<EventStatus, string> = {
   open: '진행 중',
@@ -38,7 +25,7 @@ export default function EventDetailPage() {
   const { eid = '' } = useParams()
 
   const [event, setEvent] = useState<EventInfo | null>(null)
-  const [members, setMembers] = useState<Member[]>([])
+  const [members, setMembers] = useState<MemberInfo[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [copyMessage, setCopyMessage] = useState<string | null>(null)
@@ -52,24 +39,13 @@ export default function EventDetailPage() {
         setError('이벤트를 찾을 수 없습니다.')
         return
       }
-      const data = eventSnap.data()
-      setEvent({
-        name: String(data.name ?? ''),
-        status: data.status as EventStatus,
-        ownerId: String(data.ownerId ?? ''),
-        inviteCode: String(data.inviteCode ?? ''),
-      })
+      // [Pattern:Adapter] Client: Firestore 문서를 Adapter로 감싸 도메인 인터페이스로만 다룬다.
+      setEvent(new EventDocAdapter(eventSnap))
 
       const memberSnap = await getDocs(
         query(collection(db, 'events', eid, 'members'), orderBy('joinedAt')),
       )
-      setMembers(
-        memberSnap.docs.map((m) => ({
-          uid: m.id,
-          displayName: String(m.data().displayName ?? '이름 없음'),
-          role: m.data().role === 'owner' ? 'owner' : 'member',
-        })),
-      )
+      setMembers(memberSnap.docs.map((m) => new MemberDocAdapter(m)))
     } catch (err) {
       console.error(err)
       if (errorCode(err) === 'permission-denied') {
