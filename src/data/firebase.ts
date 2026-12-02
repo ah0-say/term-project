@@ -42,6 +42,3 @@ export class FirebaseClient implements FirebaseServices {
     return FirebaseClient.instance
   }
 }
-
-// 호출부 교체 전까지 기존 import가 동작하도록 남겨 둔 별칭. 다음 커밋에서 지운다.
-export const { auth, db } = FirebaseClient.getInstance()

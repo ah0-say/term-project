@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
-import { auth, db } from '../data/firebase'
+import { FirebaseClient } from '../data/firebase'
+
+// [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
+const { auth, db } = FirebaseClient.getInstance()
 
 // 베이스라인: 초대 링크(/join/{eid}?code=코드)로 이벤트에 참여한다.
 // 비멤버는 이벤트를 읽을 수 없으므로 참여 전에는 이벤트 이름을 보여 주지 않는다.

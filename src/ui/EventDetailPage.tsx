@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { collection, doc, getDoc, getDocs, orderBy, query } from 'firebase/firestore'
-import { auth, db } from '../data/firebase'
+import { FirebaseClient } from '../data/firebase'
+
+// [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
+const { auth, db } = FirebaseClient.getInstance()
 
 // 베이스라인: 화면과 Firestore 요청을 이 컴포넌트에 모아 둔다.
 
