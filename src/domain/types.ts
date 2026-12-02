@@ -7,6 +7,9 @@ export type EventStatus = 'open' | 'settling' | 'settled'
 
 export type TransferStatus = 'pending' | 'sent' | 'confirmed'
 
+/** pairwise: 쌍별 상계, reduced: 송금 횟수 줄이기(근사). */
+export type SettlementMode = 'pairwise' | 'reduced'
+
 /** 이벤트의 정산 진행 상태. pendingCount는 아직 confirmed가 아닌 송금 건수다. */
 export interface EventProgress {
   status: EventStatus
