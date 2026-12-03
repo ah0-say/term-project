@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { eventRepository, roundRepository } from '../data/repositories'
 import { planSettlement } from '../domain/startSettlementPlan'
-import { SETTLEMENT_STRATEGIES, type SettlementStrategy } from '../domain/strategies'
+import { strategyFactory } from '../domain/strategyFactory'
 import type { ExpenseInfo, SettlementExpense, SettlementMode } from '../domain/types'
 
 // 베이스라인: 화면과 입력 검사를 이 컴포넌트에 모아 둔다.
@@ -47,8 +47,8 @@ type Props = {
 
 export default function StartSettlementSection({ eid, onStarted }: Props) {
   const [confirming, setConfirming] = useState(false)
-  // [Pattern: Strategy] Client: 사용자가 고른 정산 전략 객체를 들고 있다가 Context(planSettlement)에 넘긴다.
-  const [strategy, setStrategy] = useState<SettlementStrategy>(SETTLEMENT_STRATEGIES[0])
+  // 폼에는 고른 정산 방식 값(settlementMode)만 둔다.
+  const [mode, setMode] = useState<SettlementMode>(strategyFactory.settlementModes[0])
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -60,7 +60,9 @@ export default function StartSettlementSection({ eid, onStarted }: Props) {
       // [Pattern: Repository] Client: 저장소 인터페이스로만 읽고 쓴다. Firestore 경로와 batch는 모른다.
       const rounds = await roundRepository.listWithExpenses(eid)
       const expenses = rounds.flatMap((round) => round.expenses.map(toSettlementExpense))
-      const plan = planSettlement(expenses, strategy)
+      // [Pattern: Factory] Client: settlementMode로 전략을 만들어 달라고 할 뿐, 어떤 클래스인지 모른다.
+      // [Pattern: Strategy] Client: 만들어진 전략을 Context(planSettlement)에 넘긴다.
+      const plan = planSettlement(expenses, strategyFactory.createSettlement(mode))
       if (plan.transfers.length > MAX_TRANSFERS) {
         throw new InputError('송금 건수가 너무 많아 한 번에 정산을 시작할 수 없습니다.')
       }
@@ -96,15 +98,15 @@ export default function StartSettlementSection({ eid, onStarted }: Props) {
           </p>
           <fieldset disabled={starting}>
             <legend>정산 방식</legend>
-            {SETTLEMENT_STRATEGIES.map((s) => (
-              <label key={s.mode}>
+            {strategyFactory.settlementModes.map((m) => (
+              <label key={m}>
                 <input
                   type="radio"
                   name="settlementMode"
-                  checked={strategy === s}
-                  onChange={() => setStrategy(s)}
+                  checked={mode === m}
+                  onChange={() => setMode(m)}
                 />{' '}
-                {MODE_LABEL[s.mode]}
+                {MODE_LABEL[m]}
               </label>
             ))}
           </fieldset>

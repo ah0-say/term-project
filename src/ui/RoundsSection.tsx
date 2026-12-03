@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { FirebaseClient } from '../data/firebase'
 import { roundRepository } from '../data/repositories'
 import type { RoundWithExpenses } from '../domain/repositories'
-import { computeShares, SPLIT_STRATEGIES, type SplitStrategy } from '../domain/strategies'
+import { computeShares } from '../domain/strategies'
+import { strategyFactory } from '../domain/strategyFactory'
 import type { SplitType } from '../domain/types'
 
 const SPLIT_LABEL: Record<SplitType, string> = {
@@ -58,8 +59,11 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
   const [expTitle, setExpTitle] = useState('')
   const [expAmount, setExpAmount] = useState('')
   const [expPayer, setExpPayer] = useState('')
-  // [Pattern: Strategy] Client: 사용자가 고른 분할 전략 객체를 들고 있다가 Context(computeShares)에 넘긴다.
-  const [splitStrategy, setSplitStrategy] = useState<SplitStrategy>(SPLIT_STRATEGIES[0])
+  // 폼에는 고른 분할 방식 값(splitType)만 둔다.
+  const [splitType, setSplitType] = useState<SplitType>(strategyFactory.splitTypes[0])
+  // [Pattern: Factory] Client: splitType으로 전략을 만들어 달라고 할 뿐, 어떤 클래스인지 모른다.
+  // [Pattern: Strategy] Client: 만들어진 전략을 Context(computeShares)에 넘긴다.
+  const splitStrategy = strategyFactory.createSplit(splitType)
   const [expCustom, setExpCustom] = useState<Record<string, string>>({})
   const [expError, setExpError] = useState<string | null>(null)
   const [savingExpense, setSavingExpense] = useState(false)
@@ -138,7 +142,7 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
     setExpTitle('')
     setExpAmount('')
     setExpPayer(round.participantIds.includes(myUid) ? myUid : (round.participantIds[0] ?? ''))
-    setSplitStrategy(SPLIT_STRATEGIES[0])
+    setSplitType(strategyFactory.splitTypes[0])
     setExpCustom({})
     setExpError(null)
   }
@@ -181,7 +185,7 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
         title,
         amount,
         payerId: expPayer,
-        splitType: splitStrategy.type,
+        splitType,
         shares,
         createdBy: myUid,
       })
@@ -320,16 +324,12 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
                     <label>
                       분할 방식
                       <select
-                        value={splitStrategy.type}
-                        onChange={(e) =>
-                          setSplitStrategy(
-                            SPLIT_STRATEGIES.find((s) => s.type === e.target.value) ?? SPLIT_STRATEGIES[0],
-                          )
-                        }
+                        value={splitType}
+                        onChange={(e) => setSplitType(e.target.value as SplitType)}
                       >
-                        {SPLIT_STRATEGIES.map((s) => (
-                          <option key={s.type} value={s.type}>
-                            {SPLIT_LABEL[s.type]}
+                        {strategyFactory.splitTypes.map((type) => (
+                          <option key={type} value={type}>
+                            {SPLIT_LABEL[type]}
                           </option>
                         ))}
                       </select>
