@@ -10,6 +10,8 @@ import {
 import { AddExpenseCommand, CancelExpenseCommand, CommandHistory } from '../domain/commands'
 import { planSettlement } from '../domain/startSettlementPlan'
 import { pairwiseSettlement, reducedSettlement } from '../domain/strategies'
+import { strategyFactory } from '../domain/strategyFactory'
+import { SettlementService } from '../services/settlementService'
 import {
   FirestoreEventRepository,
   FirestoreMemberRepository,
@@ -436,6 +438,27 @@ describe('저장소 협력: 화면 흐름 전체', () => {
     }
     expect(await events.findById(eid)).toMatchObject({ status: 'settled' })
     expect((await events.findByMember('C')).map((e) => e.status)).toEqual(['settled'])
+  })
+
+  it('[Facade] 정산 서비스 창구가 실제 저장소 구현체를 하위 객체로 써서 정산을 시작한다 (SPEC 예시 2, 횟수 줄이기)', async () => {
+    const eid = await eventWithMembers()
+    const add = async (title: string, order: number, ids: string[], payerId: string, amount: number, shares: Record<string, number>) => {
+      await rounds.addRound(eid, { title, order, participantIds: ids, createdBy: payerId })
+      const round = (await rounds.listWithExpenses(eid)).find((r) => r.order === order)!
+      await rounds.addExpense(eid, round.id, { title, amount, payerId, splitType: 'equal', shares, createdBy: payerId })
+    }
+    await add('1차 점심', 1, ['A', 'B', 'C'], 'A', 30000, { A: 10000, B: 10000, C: 10000 })
+    await add('2차 카페', 2, ['A', 'B', 'C'], 'B', 15000, { A: 5000, B: 5000, C: 5000 })
+    await add('3차', 3, ['A', 'B'], 'A', 20000, { A: 10000, B: 10000 })
+
+    const service = new SettlementService({ rounds, events, strategies: strategyFactory })
+    await service.startSettlement(eid, 'reduced')
+
+    expect((await transfers.listByEvent(eid)).map((t) => `${t.fromUid}→${t.toUid} ${t.amount} ${t.status}`)).toEqual([
+      'B→A 10000 pending',
+      'C→A 15000 pending',
+    ])
+    expect(stored(`events/${eid}`)).toMatchObject({ status: 'settling', settlementMode: 'reduced', pendingCount: 2 })
   })
 })
 
