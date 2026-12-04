@@ -1,56 +1,43 @@
+import { eventStateOf, transferStateOf, UnknownStateError } from './states'
 import type { EventProgress, EventStatus, TransferStatus } from './types'
 
-/** 각 상태에서 갈 수 있는 유일한 다음 상태. null이면 마지막 상태다. */
-const NEXT_EVENT_STATUS: Record<EventStatus, EventStatus | null> = {
-  open: 'settling',
-  settling: 'settled',
-  settled: null,
-}
-
-const NEXT_TRANSFER_STATUS: Record<TransferStatus, TransferStatus | null> = {
-  pending: 'sent',
-  sent: 'confirmed',
-  confirmed: null,
-}
+// [Pattern: State] Context: 이벤트(status, pendingCount)와 송금(status)의 현재 상태 객체에 판단을 맡긴다.
+// 함수 이름과 인자는 리팩터링 전과 같다. 전이 규칙과 상태별 동작은 src/domain/states.ts의 상태 클래스에 있다.
 
 /** 이벤트는 open→settling→settled 순서로 한 단계씩만 이동한다. 되돌리기와 제자리는 거부. */
 export function canTransitionEvent(from: EventStatus, to: EventStatus): boolean {
-  return NEXT_EVENT_STATUS[from] === to
+  try {
+    return eventStateOf(from).canTransitionTo(to)
+  } catch (err) {
+    // 모르는 상태에서는 어디로도 갈 수 없다(리팩터링 전과 같은 결과).
+    if (err instanceof UnknownStateError) return false
+    throw err
+  }
 }
 
 /** 송금은 pending→sent→confirmed 순서로 한 단계씩만 이동한다. 되돌리기와 제자리는 거부. */
 export function canTransitionTransfer(from: TransferStatus, to: TransferStatus): boolean {
-  return NEXT_TRANSFER_STATUS[from] === to
+  try {
+    return transferStateOf(from).canTransitionTo(to)
+  } catch (err) {
+    if (err instanceof UnknownStateError) return false
+    throw err
+  }
 }
 
 /**
  * 정산 시작 후 이벤트 상태. transferCount는 만들 transfers 건수다.
  * 송금이 0건이면 확인할 것이 없으므로 settling을 거쳐 같은 batch에서 바로 settled가 된다.
+ * open이 아니면 현재 상태 객체가 거부한다.
  */
 export function startSettlement(status: EventStatus, transferCount: number): EventProgress {
-  if (!canTransitionEvent(status, 'settling')) {
-    throw new Error('진행 중(open)인 이벤트만 정산을 시작할 수 있습니다.')
-  }
-  if (!Number.isSafeInteger(transferCount) || transferCount < 0) {
-    throw new Error('송금 건수는 0 이상의 정수여야 합니다.')
-  }
-  if (transferCount === 0) {
-    return { status: 'settled', pendingCount: 0 }
-  }
-  return { status: 'settling', pendingCount: transferCount }
+  return eventStateOf(status).startSettlement(transferCount)
 }
 
 /**
  * 송금 1건이 confirmed가 된 뒤의 이벤트 상태.
- * pendingCount를 1 줄이고, 결과가 0이면 settled, 아니면 settling을 유지한다.
+ * pendingCount를 1 줄이고, 결과가 0이면 settled, 아니면 settling을 유지한다. settling이 아니면 거부한다.
  */
 export function applyTransferConfirmed(event: Readonly<EventProgress>): EventProgress {
-  if (event.status !== 'settling') {
-    throw new Error('정산 중(settling)인 이벤트에서만 송금을 확인할 수 있습니다.')
-  }
-  if (!Number.isSafeInteger(event.pendingCount) || event.pendingCount < 1) {
-    throw new Error('확인할 송금이 남아 있지 않습니다.')
-  }
-  const pendingCount = event.pendingCount - 1
-  return { status: pendingCount === 0 ? 'settled' : 'settling', pendingCount }
+  return eventStateOf(event.status).confirmTransfer(event.pendingCount)
 }

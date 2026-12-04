@@ -28,7 +28,7 @@ import {
   type TransferRepository,
 } from '../domain/repositories'
 import type { SettlementPlan } from '../domain/startSettlementPlan'
-import { applyTransferConfirmed } from '../domain/status'
+import { applyTransferConfirmed, canTransitionTransfer } from '../domain/status'
 import type { EventInfo, EventStatus, MemberInfo, TransferInfo } from '../domain/types'
 import {
   EventDocAdapter,
@@ -234,7 +234,8 @@ export class FirestoreTransferRepository implements TransferRepository {
     const transferRef = doc(eventRef, 'transfers', tid)
     await runTransaction(this.db, async (tx) => {
       const [eventSnap, transferSnap] = await Promise.all([tx.get(eventRef), tx.get(transferRef)])
-      if (transferSnap.data()?.status !== 'sent') {
+      // [Pattern: State] Client: sent에서 confirmed로 갈 수 있는지는 송금 상태 객체가 판단한다.
+      if (!canTransitionTransfer(transferSnap.data()?.status, 'confirmed')) {
         throw new TransferNotSentError()
       }
       // increment 대신 읽은 값에서 1을 뺀 값을 직접 쓴다.
