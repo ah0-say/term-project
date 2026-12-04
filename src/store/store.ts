@@ -42,12 +42,7 @@ export class SnapshotStore<T> implements Subscribable<StoreState<T>> {
 
   subscribe = (listener: Listener<StoreState<T>>): (() => void) => {
     this.listeners.add(listener)
-    if (this.disconnect === null) {
-      this.disconnect = this.connect(
-        (data) => this.notify({ status: 'ready', data }),
-        (error) => this.notify({ status: 'error', error }),
-      )
-    }
+    if (this.disconnect === null) this.open()
     return () => {
       this.listeners.delete(listener)
       if (this.listeners.size === 0 && this.disconnect !== null) {
@@ -57,6 +52,21 @@ export class SnapshotStore<T> implements Subscribable<StoreState<T>> {
         this.state = { status: 'loading' }
       }
     }
+  }
+
+  /** 실패 뒤 원본에 다시 연결한다. 구독자는 그대로 두고 loading부터 다시 알린다. */
+  retry = (): void => {
+    if (this.listeners.size === 0) return
+    this.disconnect?.()
+    this.notify({ status: 'loading' })
+    this.open()
+  }
+
+  private open(): void {
+    this.disconnect = this.connect(
+      (data) => this.notify({ status: 'ready', data }),
+      (error) => this.notify({ status: 'error', error }),
+    )
   }
 
   private notify(next: StoreState<T>): void {

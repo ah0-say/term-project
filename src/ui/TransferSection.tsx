@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { transferRepository } from '../data/repositories'
 import { TransferNotSentError } from '../domain/repositories'
 import { transferStateOf } from '../domain/states'
 import type { TransferInfo, TransferStatus } from '../domain/types'
+import { SnapshotStore } from '../store/store'
+import { useStore } from '../store/useStore'
 
 // 베이스라인: 화면을 이 컴포넌트에 모아 둔다. 저장은 TransferRepository가 한다.
 
@@ -13,8 +15,6 @@ type Props = {
   /** 로그인한 사용자 uid. */
   me: string
   members: { uid: string; displayName: string }[]
-  /** 송금 확인으로 이벤트의 pendingCount나 status가 바뀐 뒤 호출한다. 부모가 이벤트를 다시 읽는다. */
-  onEventChanged: () => void
   /** 완료(settled)된 이벤트는 읽기 전용이라 송금 완료와 받았어요 동작을 숨긴다. */
   readOnly?: boolean
 }
@@ -33,37 +33,29 @@ function formatWon(amount: number): string {
   return `${amount.toLocaleString('ko-KR')}원`
 }
 
-export default function TransferSection({ eid, me, members, onEventChanged, readOnly = false }: Props) {
-  const [transfers, setTransfers] = useState<Transfer[]>([])
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState<string | null>(null)
+function loadErrorMessage(err: unknown): string {
+  return errorCode(err) === 'permission-denied'
+    ? '송금 내역을 볼 권한이 없습니다. 이 이벤트의 멤버만 볼 수 있습니다.'
+    : '송금 내역을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
+}
+
+export default function TransferSection({ eid, me, members, readOnly = false }: Props) {
+  // [Pattern:Observer] Observer: 송금 Store를 구독한다. 다른 멤버가 송금 완료나 받았어요를 표시하면 Store가 알려 다시 그린다.
+  // [Pattern: Repository] Client: Store의 원본은 저장소 인터페이스의 watchByEvent다.
+  const transferStore = useMemo(() => new SnapshotStore(transferRepository.watchByEvent(eid)), [eid])
+  const transferState = useStore(transferStore)
+  const transfers: Transfer[] = transferState.status === 'ready' ? transferState.data : []
+  const loading = transferState.status === 'loading'
+  const loadError = transferState.status === 'error' ? loadErrorMessage(transferState.error) : null
   // 저장 중인 송금 id와 저장 실패 메시지.
   const [busyId, setBusyId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   // 기본은 내 항목만 보이고, 토글하면 이벤트 전체 정산표를 보여 준다.
   const [showAll, setShowAll] = useState(false)
 
-  const loadTransfers = useCallback(async () => {
-    setLoading(true)
-    setLoadError(null)
-    try {
-      // [Pattern: Repository] Client: 저장소 인터페이스로만 읽고 쓴다. Firestore 경로와 트랜잭션은 모른다.
-      setTransfers(await transferRepository.listByEvent(eid))
-    } catch (err) {
-      console.error(err)
-      setLoadError(
-        errorCode(err) === 'permission-denied'
-          ? '송금 내역을 볼 권한이 없습니다. 이 이벤트의 멤버만 볼 수 있습니다.'
-          : '송금 내역을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [eid])
-
   useEffect(() => {
-    void loadTransfers()
-  }, [loadTransfers])
+    if (transferState.status === 'error') console.error(transferState.error)
+  }, [transferState])
 
   // 보내는 사람: pending → sent. 되돌릴 수 없으므로 체크한 뒤에는 바꿀 수 없다.
   async function handleSent(t: Transfer) {
@@ -72,7 +64,6 @@ export default function TransferSection({ eid, me, members, onEventChanged, read
     setActionError(null)
     try {
       await transferRepository.markSent(eid, t.id)
-      await loadTransfers()
     } catch (err) {
       console.error(err)
       setActionError(
@@ -92,13 +83,10 @@ export default function TransferSection({ eid, me, members, onEventChanged, read
     setActionError(null)
     try {
       await transferRepository.confirm(eid, t.id)
-      await loadTransfers()
-      onEventChanged()
     } catch (err) {
       console.error(err)
       if (err instanceof TransferNotSentError) {
         setActionError('아직 보낸 사람이 송금 완료를 표시하지 않았습니다. 화면을 새로고침해 주세요.')
-        void loadTransfers()
       } else if (errorCode(err) === 'permission-denied') {
         setActionError('받았음을 표시할 수 없습니다. 이미 처리됐거나 권한이 없습니다. 화면을 새로고침해 주세요.')
       } else {
@@ -127,7 +115,7 @@ export default function TransferSection({ eid, me, members, onEventChanged, read
         <p className="error" role="alert">
           {loadError}
         </p>
-        <button type="button" onClick={() => void loadTransfers()}>
+        <button type="button" onClick={transferStore.retry}>
           다시 시도
         </button>
       </section>
