@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { signOut } from 'firebase/auth'
 import { FirebaseClient } from '../data/firebase'
 import { eventRepository } from '../data/repositories'
+import { eventStateOf } from '../domain/states'
 import type { EventStatus } from '../domain/types'
 
 // [Pattern:Singleton] Client: 직접 만들지 않고 getInstance로 공유 인스턴스를 얻는다.
@@ -127,8 +128,9 @@ export default function EventListPage({ displayName }: Props) {
     }
   }
 
-  const activeEvents = events.filter((ev) => ev.status !== 'settled')
-  const archivedEvents = events.filter((ev) => ev.status === 'settled')
+  // [Pattern: State] Client: 보관함에 넣을지는 각 이벤트의 상태 객체가 정한다.
+  const activeEvents = events.filter((ev) => !eventStateOf(ev.status).isArchived)
+  const archivedEvents = events.filter((ev) => eventStateOf(ev.status).isArchived)
 
   function renderList(list: EventItem[], emptyText: string) {
     if (list.length === 0) {

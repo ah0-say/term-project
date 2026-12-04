@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { FirebaseClient } from '../data/firebase'
 import { eventRepository, memberRepository } from '../data/repositories'
+import { eventStateOf } from '../domain/states'
 import type { EventInfo, EventStatus, MemberInfo } from '../domain/types'
 import RoundsSection from './RoundsSection'
 import StartSettlementSection from './StartSettlementSection'
@@ -89,6 +90,8 @@ export default function EventDetailPage() {
   }
 
   const isOwner = event.ownerId === auth.currentUser?.uid
+  // [Pattern: State] Client: status 문자열을 비교하지 않고, 현재 상태 객체에 무엇을 보여 줄지 묻는다.
+  const state = eventStateOf(event.status)
 
   return (
     <main className="card wide">
@@ -112,7 +115,7 @@ export default function EventDetailPage() {
         </ul>
       </section>
 
-      {event.status === 'open' && (
+      {state.isEditable && (
         <section>
           <h2>초대 링크</h2>
           <input type="text" value={inviteLink} readOnly onFocus={(e) => e.target.select()} />
@@ -127,26 +130,26 @@ export default function EventDetailPage() {
         eid={eid}
         members={members.map((m) => ({ uid: m.uid, displayName: m.displayName }))}
         isOwner={isOwner}
-        editable={event.status === 'open'}
+        editable={state.isEditable}
       />
 
-      {isOwner && event.status === 'open' && (
+      {isOwner && state.canStartSettlement && (
         <StartSettlementSection eid={eid} onStarted={() => void load(true)} />
       )}
 
-      {event.status === 'settled' && (
+      {state.isArchived && (
         <p className="muted" role="status">
           정산이 끝난 이벤트입니다. 완료 보관함에 있으며 읽기만 할 수 있습니다.
         </p>
       )}
 
-      {event.status !== 'open' && auth.currentUser && (
+      {state.showsTransfers && auth.currentUser && (
         <TransferSection
           eid={eid}
           me={auth.currentUser.uid}
           members={members}
           onEventChanged={() => void load(true)}
-          readOnly={event.status === 'settled'}
+          readOnly={!state.acceptsTransferUpdates}
         />
       )}
     </main>

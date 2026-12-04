@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { transferRepository } from '../data/repositories'
 import { TransferNotSentError } from '../domain/repositories'
+import { transferStateOf } from '../domain/states'
 import type { TransferInfo, TransferStatus } from '../domain/types'
 
 // 베이스라인: 화면을 이 컴포넌트에 모아 둔다. 저장은 TransferRepository가 한다.
@@ -152,7 +153,8 @@ export default function TransferSection({ eid, me, members, onEventChanged, read
             <li key={t.id}>
               {nameOf(t.toUid)}에게 <strong>{formatWon(t.amount)}</strong>
               <span className="muted"> · {TRANSFER_STATUS_LABEL[t.status]}</span>
-              {!readOnly && t.status === 'pending' && (
+              {/* [Pattern: State] Client: 어떤 버튼을 보일지는 송금 상태 객체가 답한다. */}
+              {!readOnly && transferStateOf(t.status).canMarkSent && (
                 <label>
                   <input
                     type="checkbox"
@@ -178,7 +180,7 @@ export default function TransferSection({ eid, me, members, onEventChanged, read
             <li key={t.id}>
               {nameOf(t.fromUid)}에게서 <strong>{formatWon(t.amount)}</strong>
               <span className="muted"> · {TRANSFER_STATUS_LABEL[t.status]}</span>
-              {!readOnly && t.status === 'sent' && (
+              {!readOnly && transferStateOf(t.status).canConfirm && (
                 <button type="button" disabled={busyId !== null} onClick={() => void handleConfirmed(t)}>
                   {busyId === t.id ? '저장 중…' : '받았어요'}
                 </button>
