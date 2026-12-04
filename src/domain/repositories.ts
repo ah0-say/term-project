@@ -84,9 +84,11 @@ export interface RoundRepository {
   /** 차수는 order 순, 지출은 생성 순. */
   listWithExpenses(eid: string): Promise<RoundWithExpenses[]>
   addRound(eid: string, input: NewRound): Promise<void>
-  /** 지출은 status active로 만든다. */
-  addExpense(eid: string, rid: string, input: NewExpense): Promise<void>
+  /** 지출은 status active로 만들고 새 지출 id를 돌려준다(Command undo가 쓴다). */
+  addExpense(eid: string, rid: string, input: NewExpense): Promise<string>
   cancelExpense(eid: string, rid: string, xid: string): Promise<void>
+  /** 취소한 지출을 active로 복구한다(SPEC 4절, 이벤트가 open일 때만 Rules가 허용). */
+  restoreExpense(eid: string, rid: string, xid: string): Promise<void>
 }
 
 // [Pattern: Repository] Repository 인터페이스: 송금 저장소
