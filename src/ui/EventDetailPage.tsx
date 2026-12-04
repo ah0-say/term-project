@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { FirebaseClient } from '../data/firebase'
 import { eventRepository, memberRepository } from '../data/repositories'
+import { CommandHistory } from '../domain/commands'
 import { eventStateOf } from '../domain/states'
 import type { EventStatus, MemberInfo } from '../domain/types'
 import { SnapshotStore } from '../store/store'
@@ -35,7 +36,15 @@ export default function EventDetailPage() {
 
   // [Pattern:Observer] Observer: 이벤트 Store를 구독한다. 다른 멤버가 송금을 확인해 status가 바뀌어도 Store가 알려 다시 그린다.
   // [Pattern: Repository] Client: Store의 원본은 저장소 인터페이스의 watchById다. Firestore 경로는 모른다.
-  const eventStore = useMemo(() => new SnapshotStore(eventRepository.watchById(eid)), [eid])
+  // [Pattern: Command] Client: 이벤트마다 이력 스택 하나를 만들어 지출 화면과 송금 화면이 같은 Invoker를 쓰게 한다.
+  // 이벤트가 바뀌면 Store와 함께 새로 만들어 이전 이벤트의 이력을 버린다.
+  const { eventStore, commandHistory } = useMemo(
+    () => ({
+      eventStore: new SnapshotStore(eventRepository.watchById(eid)),
+      commandHistory: new CommandHistory(),
+    }),
+    [eid],
+  )
   const eventState = useStore(eventStore)
 
   const [members, setMembers] = useState<MemberInfo[]>([])
@@ -150,6 +159,7 @@ export default function EventDetailPage() {
         members={members.map((m) => ({ uid: m.uid, displayName: m.displayName }))}
         isOwner={isOwner}
         editable={state.isEditable}
+        history={commandHistory}
       />
 
       {isOwner && state.canStartSettlement && (
@@ -168,6 +178,7 @@ export default function EventDetailPage() {
           me={auth.currentUser.uid}
           members={members}
           readOnly={!state.acceptsTransferUpdates}
+          history={commandHistory}
         />
       )}
     </main>
