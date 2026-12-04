@@ -7,6 +7,7 @@ import {
   type RoundRepository,
   type TransferRepository,
 } from '../domain/repositories'
+import { AddExpenseCommand, CancelExpenseCommand, CommandHistory } from '../domain/commands'
 import { planSettlement } from '../domain/startSettlementPlan'
 import { pairwiseSettlement, reducedSettlement } from '../domain/strategies'
 import {
@@ -316,6 +317,54 @@ describe('RoundRepository (Firestore 구현체)', () => {
     const after = (await rounds.listWithExpenses(eid))[0].expenses
     expect(after).toHaveLength(1)
     expect(after[0]).toMatchObject({ id: expense.id, status: 'cancelled', amount: 2000 })
+  })
+
+  it('addExpense는 새 지출 id를 돌려주고, restoreExpense는 cancelled를 active로 복구한다', async () => {
+    const eid = await eventWithMembers()
+    await rounds.addRound(eid, { title: '1차', order: 1, participantIds: ['A', 'B'], createdBy: 'A' })
+    const [round] = await rounds.listWithExpenses(eid)
+    const xid = await rounds.addExpense(eid, round.id, {
+      title: '점심',
+      amount: 2000,
+      payerId: 'A',
+      splitType: 'equal',
+      shares: { A: 1000, B: 1000 },
+      createdBy: 'A',
+    })
+    expect((await rounds.listWithExpenses(eid))[0].expenses.map((x) => x.id)).toEqual([xid])
+
+    await rounds.cancelExpense(eid, round.id, xid)
+    await rounds.restoreExpense(eid, round.id, xid)
+    expect((await rounds.listWithExpenses(eid))[0].expenses[0]).toMatchObject({ id: xid, status: 'active' })
+  })
+
+  it('[Command] 저장소 구현체를 Receiver로 쓴 지출 추가·취소와 되돌리기', async () => {
+    const eid = await eventWithMembers()
+    await rounds.addRound(eid, { title: '1차', order: 1, participantIds: ['A', 'B'], createdBy: 'A' })
+    const [round] = await rounds.listWithExpenses(eid)
+    const history = new CommandHistory()
+    const statuses = async () => (await rounds.listWithExpenses(eid))[0].expenses.map((x) => [x.title, x.status])
+
+    await history.run(
+      new AddExpenseCommand(rounds, eid, round.id, {
+        title: '점심',
+        amount: 2000,
+        payerId: 'A',
+        splitType: 'equal',
+        shares: { A: 1000, B: 1000 },
+        createdBy: 'A',
+      }),
+    )
+    const [lunch] = (await rounds.listWithExpenses(eid))[0].expenses
+    await history.run(new CancelExpenseCommand(rounds, eid, round.id, lunch.id, lunch.title))
+    expect(await statuses()).toEqual([['점심', 'cancelled']])
+
+    await history.undo()
+    expect(await statuses()).toEqual([['점심', 'active']])
+    await history.undo()
+    // 추가를 되돌려도 문서는 지우지 않고 cancelled로 남긴다.
+    expect(await statuses()).toEqual([['점심', 'cancelled']])
+    expect(history.nextUndoLabel).toBeNull()
   })
 })
 

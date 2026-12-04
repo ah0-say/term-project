@@ -199,8 +199,8 @@ export class FirestoreRoundRepository implements RoundRepository {
     })
   }
 
-  async addExpense(eid: string, rid: string, input: NewExpense): Promise<void> {
-    await addDoc(collection(this.db, 'events', eid, 'rounds', rid, 'expenses'), {
+  async addExpense(eid: string, rid: string, input: NewExpense): Promise<string> {
+    const ref = await addDoc(collection(this.db, 'events', eid, 'rounds', rid, 'expenses'), {
       title: input.title,
       amount: input.amount,
       payerId: input.payerId,
@@ -210,10 +210,15 @@ export class FirestoreRoundRepository implements RoundRepository {
       createdBy: input.createdBy,
       createdAt: serverTimestamp(),
     })
+    return ref.id
   }
 
   async cancelExpense(eid: string, rid: string, xid: string): Promise<void> {
     await updateDoc(doc(this.db, 'events', eid, 'rounds', rid, 'expenses', xid), { status: 'cancelled' })
+  }
+
+  async restoreExpense(eid: string, rid: string, xid: string): Promise<void> {
+    await updateDoc(doc(this.db, 'events', eid, 'rounds', rid, 'expenses', xid), { status: 'active' })
   }
 }
 

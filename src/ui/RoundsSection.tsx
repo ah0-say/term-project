@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { FirebaseClient } from '../data/firebase'
 import { roundRepository } from '../data/repositories'
+import { AddExpenseCommand, CancelExpenseCommand, type CommandHistory } from '../domain/commands'
 import { buildRoundTree, ExpenseGroup } from '../domain/expenseTree'
 import type { RoundWithExpenses } from '../domain/repositories'
 import { computeShares } from '../domain/strategies'
@@ -16,7 +17,7 @@ const SPLIT_LABEL: Record<SplitType, string> = {
 const { auth } = FirebaseClient.getInstance()
 
 // 베이스라인: 화면과 입력 검사를 이 컴포넌트에 모아 둔다. 저장은 RoundRepository가 한다.
-// Strategy, Command 리팩터링은 이후에 진행한다.
+// 지출 추가와 취소는 Command로 만들어 이력(CommandHistory)에 맡기고, 되돌리기는 이력이 한다.
 
 export type MemberInfo = {
   uid: string
@@ -29,6 +30,8 @@ type Props = {
   isOwner: boolean
   // 이벤트가 open일 때만 차수와 지출을 추가하거나 취소할 수 있다.
   editable: boolean
+  /** 이벤트의 Command 이력. 지출 추가와 취소를 쌓고 되돌린다. */
+  history: CommandHistory
 }
 
 type Round = RoundWithExpenses
@@ -41,7 +44,7 @@ function won(amount: number): string {
   return `${amount.toLocaleString('ko-KR')}원`
 }
 
-export default function RoundsSection({ eid, members, isOwner, editable }: Props) {
+export default function RoundsSection({ eid, members, isOwner, editable, history }: Props) {
   const myUid = auth.currentUser?.uid ?? ''
   const nameOf = (uid: string) => members.find((m) => m.uid === uid)?.displayName ?? '알 수 없음'
 
@@ -70,6 +73,9 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
   const [savingExpense, setSavingExpense] = useState(false)
 
   const [actionError, setActionError] = useState<string | null>(null)
+  // 되돌리기 버튼에 보일 이름. 이력은 화면 상태가 아니므로 바뀔 때마다 여기로 옮겨 다시 그린다.
+  const [undoLabel, setUndoLabel] = useState<string | null>(history.nextUndoLabel)
+  const [undoing, setUndoing] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -182,14 +188,18 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
     setSavingExpense(true)
     setExpError(null)
     try {
-      await roundRepository.addExpense(eid, round.id, {
-        title,
-        amount,
-        payerId: expPayer,
-        splitType,
-        shares,
-        createdBy: myUid,
-      })
+      // [Pattern: Command] Client: 지출 추가 Command를 만들어 Invoker에 맡긴다. Receiver(저장소)는 Command가 부른다.
+      await history.run(
+        new AddExpenseCommand(roundRepository, eid, round.id, {
+          title,
+          amount,
+          payerId: expPayer,
+          splitType,
+          shares,
+          createdBy: myUid,
+        }),
+      )
+      setUndoLabel(history.nextUndoLabel)
       setOpenRoundId(null)
       await load()
     } catch (err) {
@@ -204,10 +214,12 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
     }
   }
 
-  async function handleCancelExpense(roundId: string, expenseId: string) {
+  async function handleCancelExpense(roundId: string, expense: { id: string; title: string }) {
     setActionError(null)
     try {
-      await roundRepository.cancelExpense(eid, roundId, expenseId)
+      // [Pattern: Command] Client: 지출 취소 Command를 만들어 Invoker에 맡긴다.
+      await history.run(new CancelExpenseCommand(roundRepository, eid, roundId, expense.id, expense.title))
+      setUndoLabel(history.nextUndoLabel)
       await load()
     } catch (err) {
       console.error(err)
@@ -216,6 +228,28 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
           ? '지출을 취소할 수 없습니다. 작성자나 방장만, 정산 시작 전에만 취소할 수 있습니다.'
           : '지출을 취소하지 못했습니다. 잠시 후 다시 시도해 주세요.',
       )
+    }
+  }
+
+  // 마지막 지출 추가나 취소를 되돌린다. 실패하면 이력이 그대로라 다시 누를 수 있다.
+  async function handleUndo() {
+    if (undoing) return
+    setUndoing(true)
+    setActionError(null)
+    try {
+      // [Pattern: Command] Client: 무엇을 되돌릴지는 Invoker의 이력 스택이 안다.
+      await history.undo()
+      setUndoLabel(history.nextUndoLabel)
+      await load()
+    } catch (err) {
+      console.error(err)
+      setActionError(
+        errorCode(err) === 'permission-denied'
+          ? '되돌릴 수 없습니다. 이미 정산이 시작되었거나 권한이 없습니다.'
+          : '되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.',
+      )
+    } finally {
+      setUndoing(false)
     }
   }
 
@@ -255,6 +289,12 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
             </p>
           )}
 
+          {editable && undoLabel && (
+            <button type="button" disabled={undoing} onClick={() => void handleUndo()}>
+              {undoing ? '되돌리는 중…' : `되돌리기: ${undoLabel}`}
+            </button>
+          )}
+
           {rounds.map((round) => (
             <div key={round.id} className="round-box">
               <h3>
@@ -279,7 +319,7 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
                           <button
                             type="button"
                             className="small"
-                            onClick={() => void handleCancelExpense(round.id, x.id)}
+                            onClick={() => void handleCancelExpense(round.id, x)}
                           >
                             취소
                           </button>

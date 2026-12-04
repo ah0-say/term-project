@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { transferRepository } from '../data/repositories'
+import { ConfirmTransferCommand, type CommandHistory } from '../domain/commands'
 import { TransferNotSentError } from '../domain/repositories'
 import { transferStateOf } from '../domain/states'
 import type { TransferInfo, TransferStatus } from '../domain/types'
@@ -17,6 +18,8 @@ type Props = {
   members: { uid: string; displayName: string }[]
   /** 완료(settled)된 이벤트는 읽기 전용이라 송금 완료와 받았어요 동작을 숨긴다. */
   readOnly?: boolean
+  /** 이벤트의 Command 이력. 송금 확인은 되돌릴 수 없어 실행만 하고 쌓이지 않는다. */
+  history: CommandHistory
 }
 
 const TRANSFER_STATUS_LABEL: Record<TransferStatus, string> = {
@@ -39,7 +42,7 @@ function loadErrorMessage(err: unknown): string {
     : '송금 내역을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
 }
 
-export default function TransferSection({ eid, me, members, readOnly = false }: Props) {
+export default function TransferSection({ eid, me, members, readOnly = false, history }: Props) {
   // [Pattern:Observer] Observer: 송금 Store를 구독한다. 다른 멤버가 송금 완료나 받았어요를 표시하면 Store가 알려 다시 그린다.
   // [Pattern: Repository] Client: Store의 원본은 저장소 인터페이스의 watchByEvent다.
   const transferStore = useMemo(() => new SnapshotStore(transferRepository.watchByEvent(eid)), [eid])
@@ -82,7 +85,8 @@ export default function TransferSection({ eid, me, members, readOnly = false }: 
     setBusyId(t.id)
     setActionError(null)
     try {
-      await transferRepository.confirm(eid, t.id)
+      // [Pattern: Command] Client: 송금 확인 Command를 만들어 Invoker에 맡긴다. undo가 없어 이력에 쌓이지 않는다.
+      await history.run(new ConfirmTransferCommand(transferRepository, eid, t.id))
     } catch (err) {
       console.error(err)
       if (err instanceof TransferNotSentError) {

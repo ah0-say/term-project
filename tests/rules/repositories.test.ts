@@ -81,6 +81,27 @@ describe('Firestore 저장소 구현체 + Rules', () => {
     expect((await repo.listWithExpenses(eid))[0].expenses[0].status).toBe('cancelled')
   })
 
+  it('[멤버] RoundRepository.restoreExpense(이벤트 open) → 허용', async () => {
+    const eid = await createEvent()
+    await addLunch(eid)
+    const repo = reposAs(MEMBER).rounds
+    const [round] = await repo.listWithExpenses(eid)
+    await repo.cancelExpense(eid, round.id, round.expenses[0].id)
+    await assertSucceeds(repo.restoreExpense(eid, round.id, round.expenses[0].id))
+    expect((await repo.listWithExpenses(eid))[0].expenses[0].status).toBe('active')
+  })
+
+  it('[멤버] 정산 시작 뒤 RoundRepository.restoreExpense → 거절', async () => {
+    const eid = await createEvent()
+    await addLunch(eid)
+    const repo = reposAs(MEMBER).rounds
+    const [round] = await repo.listWithExpenses(eid)
+    await repo.cancelExpense(eid, round.id, round.expenses[0].id)
+    // 취소한 지출뿐이라 송금 0건, 이벤트는 settled로 바로 간다.
+    await reposAs(OWNER).events.startSettlement(eid, planSettlement([], pairwiseSettlement))
+    await assertFails(repo.restoreExpense(eid, round.id, round.expenses[0].id))
+  })
+
   it('[멤버] EventRepository.startSettlement → 거절', async () => {
     const eid = await createEvent()
     await addLunch(eid)
