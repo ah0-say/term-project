@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { FirebaseClient } from '../data/firebase'
 import { roundRepository } from '../data/repositories'
+import { buildRoundTree, ExpenseGroup } from '../domain/expenseTree'
 import type { RoundWithExpenses } from '../domain/repositories'
 import { computeShares } from '../domain/strategies'
 import { strategyFactory } from '../domain/strategyFactory'
@@ -218,9 +219,9 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
     }
   }
 
-  const activeTotal = (round: Round) =>
-    round.expenses.filter((x) => x.status === 'active').reduce((sum, x) => sum + x.amount, 0)
-  const eventTotal = rounds.reduce((sum, r) => sum + activeTotal(r), 0)
+  // [Pattern: Composite] Client: 차수 묶음과, 그 차수 묶음들을 자식으로 가진 이벤트 묶음에 같은 total()을 묻는다.
+  const roundTrees = new Map(rounds.map((round) => [round.id, buildRoundTree(round)]))
+  const eventTree = new ExpenseGroup([...roundTrees.values()])
 
   return (
     <section>
@@ -245,7 +246,7 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
               {editable ? '아래에서 첫 차수를 만들어 보세요.' : ''}
             </p>
           ) : (
-            <p className="muted">이벤트 합계: {won(eventTotal)} (취소한 지출 제외)</p>
+            <p className="muted">이벤트 합계: {won(eventTree.total())} (취소한 지출 제외)</p>
           )}
 
           {actionError && (
@@ -257,7 +258,7 @@ export default function RoundsSection({ eid, members, isOwner, editable }: Props
           {rounds.map((round) => (
             <div key={round.id} className="round-box">
               <h3>
-                {round.title} <span className="muted">· {won(activeTotal(round))}</span>
+                {round.title} <span className="muted">· {won(roundTrees.get(round.id)?.total() ?? 0)}</span>
               </h3>
               <p className="muted">
                 참여자: {round.participantIds.map((u) => nameOf(u)).join(', ')}
