@@ -18,3 +18,49 @@ export type StoreState<T> =
   | { status: 'loading' }
   | { status: 'ready'; data: T }
   | { status: 'error'; error: unknown }
+
+/**
+ * 데이터 원본에 연결한다. 값이 오면 next, 실패하면 fail을 부르고, 연결을 끊는 함수를 돌려준다.
+ * 앱에서는 저장소의 watch 메서드(Firestore onSnapshot)를 넘긴다.
+ */
+export type Connect<T> = (next: (data: T) => void, fail: (error: unknown) => void) => () => void
+
+// [Pattern:Observer] ConcreteSubject: 구독자 목록을 들고, 원본에서 값이 오면 모든 구독자에게 알린다.
+// 첫 구독자가 생기면 원본에 연결하고, 마지막 구독자가 떠나면 연결을 끊는다.
+export class SnapshotStore<T> implements Subscribable<StoreState<T>> {
+  private state: StoreState<T> = { status: 'loading' }
+  private readonly listeners = new Set<Listener<StoreState<T>>>()
+  private disconnect: (() => void) | null = null
+  private readonly connect: Connect<T>
+
+  constructor(connect: Connect<T>) {
+    this.connect = connect
+  }
+
+  // useSyncExternalStore에 메서드를 그대로 넘기므로 화살표 함수로 this를 묶는다.
+  getSnapshot = (): StoreState<T> => this.state
+
+  subscribe = (listener: Listener<StoreState<T>>): (() => void) => {
+    this.listeners.add(listener)
+    if (this.disconnect === null) {
+      this.disconnect = this.connect(
+        (data) => this.notify({ status: 'ready', data }),
+        (error) => this.notify({ status: 'error', error }),
+      )
+    }
+    return () => {
+      this.listeners.delete(listener)
+      if (this.listeners.size === 0 && this.disconnect !== null) {
+        this.disconnect()
+        this.disconnect = null
+        // 다시 구독하면 새로 연결하므로 처음 상태로 돌린다.
+        this.state = { status: 'loading' }
+      }
+    }
+  }
+
+  private notify(next: StoreState<T>): void {
+    this.state = next
+    for (const listener of [...this.listeners]) listener(next)
+  }
+}
