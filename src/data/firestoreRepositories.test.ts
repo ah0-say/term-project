@@ -15,6 +15,7 @@ import {
   FirestoreRoundRepository,
   FirestoreTransferRepository,
 } from './firestoreRepositories'
+import { SnapshotStore } from '../store/store'
 
 // 에뮬레이터 없이 저장소 구현체를 실행하려고 firebase/firestore 함수를 메모리 대역으로 바꾼다.
 // 문서는 경로("events/e1/members/A")를 키로 저장한다. 실제 Firestore와의 동작은 tests/rules/repositories.test.ts가 확인한다.
@@ -62,11 +63,37 @@ const fake = vi.hoisted(() => {
     if (!prev) throw Object.assign(new Error(`not found: ${ref.path}`), { code: 'not-found' })
     store.set(ref.path, { ...prev, ...data })
   }
+  function runQuery(q: Query | CollRef) {
+    const { source, constraints } = q.kind === 'query' ? q : { source: q, constraints: [] }
+    let paths = [...store.keys()].filter((p) => {
+      const parts = split(p)
+      return source.kind === 'group'
+        ? parts[parts.length - 2] === source.id
+        : parts.slice(0, -1).join('/') === source.path
+    })
+    for (const c of constraints) {
+      if (c.type === 'where') paths = paths.filter((p) => store.get(p)?.[c.field] === c.value)
+      // Firestore처럼 정렬 필드가 없는 문서는 결과에서 빠진다.
+      if (c.type === 'orderBy') {
+        paths = paths
+          .filter((p) => store.get(p)?.[c.field] !== undefined)
+          .sort((a, b) => sortKey(store.get(a)?.[c.field]) - sortKey(store.get(b)?.[c.field]))
+      }
+    }
+    return { docs: paths.map((p) => snap(docRef(p))) }
+  }
+  // onSnapshot 대역: 쓰기 한 번(단일 쓰기, batch, 트랜잭션)이 끝날 때마다 모든 구독에 새 스냅샷을 보낸다.
+  const watchers = new Set<() => void>()
+  function changed() {
+    for (const emit of [...watchers]) emit()
+  }
 
   return {
     store,
+    watcherCount: () => watchers.size,
     reset() {
       store.clear()
+      watchers.clear()
       autoId = 0
       clock = 0
     },
@@ -84,38 +111,36 @@ const fake = vi.hoisted(() => {
         return { toMillis: () => ms }
       },
       getDoc: async (ref: DocRef) => snap(ref),
-      getDocs: async (q: Query | CollRef) => {
-        const { source, constraints } = q.kind === 'query' ? q : { source: q, constraints: [] }
-        let paths = [...store.keys()].filter((p) => {
-          const parts = split(p)
-          return source.kind === 'group'
-            ? parts[parts.length - 2] === source.id
-            : parts.slice(0, -1).join('/') === source.path
-        })
-        for (const c of constraints) {
-          if (c.type === 'where') paths = paths.filter((p) => store.get(p)?.[c.field] === c.value)
-          // Firestore처럼 정렬 필드가 없는 문서는 결과에서 빠진다.
-          if (c.type === 'orderBy') {
-            paths = paths
-              .filter((p) => store.get(p)?.[c.field] !== undefined)
-              .sort((a, b) => sortKey(store.get(a)?.[c.field]) - sortKey(store.get(b)?.[c.field]))
-          }
-        }
-        return { docs: paths.map((p) => snap(docRef(p))) }
+      getDocs: async (q: Query | CollRef) => runQuery(q),
+      onSnapshot: (target: DocRef | Query | CollRef, next: (s: unknown) => void) => {
+        const emit = () => next(target.kind === 'doc' ? snap(target) : runQuery(target))
+        watchers.add(emit)
+        emit()
+        return () => void watchers.delete(emit)
       },
-      setDoc: async (ref: DocRef, data: Data) => applySet(ref, data),
+      setDoc: async (ref: DocRef, data: Data) => {
+        applySet(ref, data)
+        changed()
+      },
       addDoc: async (coll: CollRef, data: Data) => {
         const ref = docRef(join(coll.path, `auto${++autoId}`))
         applySet(ref, data)
+        changed()
         return ref
       },
-      updateDoc: async (ref: DocRef, data: Data) => applyUpdate(ref, data),
+      updateDoc: async (ref: DocRef, data: Data) => {
+        applyUpdate(ref, data)
+        changed()
+      },
       writeBatch: () => {
         const ops: (() => void)[] = []
         return {
           set: (ref: DocRef, data: Data) => void ops.push(() => applySet(ref, data)),
           update: (ref: DocRef, data: Data) => void ops.push(() => applyUpdate(ref, data)),
-          commit: async () => ops.forEach((op) => op()),
+          commit: async () => {
+            ops.forEach((op) => op())
+            changed()
+          },
         }
       },
       // 트랜잭션: 함수가 끝까지 성공해야 쓰기를 반영한다. 예외가 나면 아무것도 바뀌지 않는다.
@@ -126,6 +151,7 @@ const fake = vi.hoisted(() => {
           update: (ref: DocRef, data: Data) => void ops.push(() => applyUpdate(ref, data)),
         })
         ops.forEach((op) => op())
+        changed()
       },
     },
   }
@@ -361,5 +387,71 @@ describe('저장소 협력: 화면 흐름 전체', () => {
     }
     expect(await events.findById(eid)).toMatchObject({ status: 'settled' })
     expect((await events.findByMember('C')).map((e) => e.status)).toEqual(['settled'])
+  })
+})
+
+describe('실시간 구독: onSnapshot → 저장소 watch → Store → 구독자 (Observer)', () => {
+  /** 송금 2건(B→A, C→A)으로 정산을 시작한 이벤트. */
+  async function settlingEvent() {
+    const eid = await eventWithMembers()
+    await events.startSettlement(
+      eid,
+      planSettlement([{ amount: 30000, payerId: 'A', shares: { A: 10000, B: 10000, C: 10000 }, status: 'active' }], pairwiseSettlement),
+    )
+    return eid
+  }
+
+  it('다른 멤버가 송금 완료를 표시하면 송금 Store 구독자가 새 목록을 받는다', async () => {
+    const eid = await settlingEvent()
+    const store = new SnapshotStore(transfers.watchByEvent(eid))
+    const seen: string[][] = []
+    store.subscribe((s) => {
+      if (s.status === 'ready') seen.push(s.data.map((t) => `${t.fromUid}→${t.toUid}:${t.status}`))
+    })
+    expect(seen.at(-1)).toEqual(['B→A:pending', 'C→A:pending'])
+
+    // 다른 화면(B)에서 저장소로 쓴다. 이 화면은 다시 읽지 않는다.
+    const [b] = await transfers.listByEvent(eid)
+    await transfers.markSent(eid, b.id)
+    expect(seen.at(-1)).toEqual(['B→A:sent', 'C→A:pending'])
+  })
+
+  it('마지막 송금이 확인되면 이벤트 Store 구독자가 settled를 받는다', async () => {
+    const eid = await settlingEvent()
+    const store = new SnapshotStore(events.watchById(eid))
+    const statuses: string[] = []
+    store.subscribe((s) => {
+      if (s.status === 'ready') statuses.push(`${s.data?.status}/${s.data ? 'ok' : 'none'}`)
+    })
+
+    for (const t of await transfers.listByEvent(eid)) {
+      await transfers.markSent(eid, t.id)
+      await transfers.confirm(eid, t.id)
+    }
+    expect(statuses[0]).toBe('settling/ok')
+    expect(statuses.at(-1)).toBe('settled/ok')
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', data: { status: 'settled' } })
+  })
+
+  it('없는 이벤트는 null로 알리고, 잘못된 문서는 실패로 알린다', async () => {
+    const missing = new SnapshotStore(events.watchById('missing'))
+    missing.subscribe(() => {})
+    expect(missing.getSnapshot()).toEqual({ status: 'ready', data: null })
+
+    fake.store.set('events/broken', { name: 'x', status: 'deleted' })
+    const broken = new SnapshotStore(events.watchById('broken'))
+    broken.subscribe(() => {})
+    expect(broken.getSnapshot()).toMatchObject({ status: 'error' })
+  })
+
+  it('구독자가 모두 떠나면 onSnapshot 구독도 끊긴다', async () => {
+    const eid = await settlingEvent()
+    const store = new SnapshotStore(transfers.watchByEvent(eid))
+    const offA = store.subscribe(() => {})
+    const offB = store.subscribe(() => {})
+    expect(fake.watcherCount()).toBe(1)
+    offA()
+    offB()
+    expect(fake.watcherCount()).toBe(0)
   })
 })

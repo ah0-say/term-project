@@ -5,6 +5,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   orderBy,
   query,
   runTransaction,
@@ -26,6 +27,7 @@ import {
   type RoundRepository,
   type RoundWithExpenses,
   type TransferRepository,
+  type Watch,
 } from '../domain/repositories'
 import type { SettlementPlan } from '../domain/startSettlementPlan'
 import { applyTransferConfirmed, canTransitionTransfer } from '../domain/status'
@@ -36,6 +38,7 @@ import {
   MemberDocAdapter,
   RoundDocAdapter,
   TransferDocAdapter,
+  type FirestoreDoc,
 } from './adapters'
 
 // 문서 경로와 필드 이름, batch와 트랜잭션은 리팩터링 전 화면 코드와 같다.
@@ -52,6 +55,16 @@ export class FirestoreEventRepository implements EventRepository {
   async findById(eid: string): Promise<EventInfo | null> {
     const snap = await getDoc(doc(this.db, 'events', eid))
     return snap.exists() ? new EventDocAdapter(snap) : null
+  }
+
+  // [Pattern:Observer] onSnapshot 연결: Store가 이 함수로 Firestore 실시간 구독을 연다.
+  watchById(eid: string): Watch<EventInfo | null> {
+    return (next, fail) =>
+      onSnapshot(
+        doc(this.db, 'events', eid),
+        (snap) => deliver(fail, () => next(snap.exists() ? new EventDocAdapter(snap) : null)),
+        fail,
+      )
   }
 
   async findByMember(uid: string): Promise<EventInfo[]> {
@@ -214,10 +227,17 @@ export class FirestoreTransferRepository implements TransferRepository {
 
   async listByEvent(eid: string): Promise<TransferInfo[]> {
     const snap = await getDocs(collection(this.db, 'events', eid, 'transfers'))
-    const list = snap.docs.map((d) => new TransferDocAdapter(d))
-    // 표시 순서를 고정한다: (fromUid, toUid) 순.
-    list.sort((a, b) => (a.fromUid + a.toUid < b.fromUid + b.toUid ? -1 : 1))
-    return list
+    return toSortedTransfers(snap.docs)
+  }
+
+  // [Pattern:Observer] onSnapshot 연결: Store가 이 함수로 Firestore 실시간 구독을 연다.
+  watchByEvent(eid: string): Watch<TransferInfo[]> {
+    return (next, fail) =>
+      onSnapshot(
+        collection(this.db, 'events', eid, 'transfers'),
+        (snap) => deliver(fail, () => next(toSortedTransfers(snap.docs))),
+        fail,
+      )
   }
 
   async markSent(eid: string, tid: string): Promise<void> {
@@ -256,5 +276,21 @@ export class FirestoreTransferRepository implements TransferRepository {
           : { pendingCount: next.pendingCount, lastConfirmedTransferId: tid },
       )
     })
+  }
+}
+
+/** 송금 문서를 도메인 객체로 바꾸고 표시 순서를 고정한다: (fromUid, toUid) 순. */
+function toSortedTransfers(docs: readonly FirestoreDoc[]): TransferInfo[] {
+  const list = docs.map((d) => new TransferDocAdapter(d))
+  list.sort((a, b) => (a.fromUid + a.toUid < b.fromUid + b.toUid ? -1 : 1))
+  return list
+}
+
+/** 스냅샷 콜백 안에서 Adapter가 잘못된 문서를 거부하면, 앱이 죽지 않고 구독자에게 실패로 알린다. */
+function deliver(fail: (error: unknown) => void, run: () => void): void {
+  try {
+    run()
+  } catch (err) {
+    fail(err)
   }
 }

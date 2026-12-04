@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { FirebaseClient } from '../data/firebase'
 import { eventRepository, memberRepository } from '../data/repositories'
 import { eventStateOf } from '../domain/states'
-import type { EventInfo, EventStatus, MemberInfo } from '../domain/types'
+import type { EventStatus, MemberInfo } from '../domain/types'
+import { SnapshotStore } from '../store/store'
+import { useStore } from '../store/useStore'
 import RoundsSection from './RoundsSection'
 import StartSettlementSection from './StartSettlementSection'
 import TransferSection from './TransferSection'
@@ -21,44 +23,61 @@ function errorCode(err: unknown): string {
   return (err as { code?: string }).code ?? ''
 }
 
+function loadErrorMessage(err: unknown): string {
+  // 비멤버는 Rules에서 읽기가 거절된다.
+  return errorCode(err) === 'permission-denied'
+    ? '이 이벤트에 접근할 권한이 없습니다. 초대 링크로 먼저 참여해 주세요.'
+    : '이벤트를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
+}
+
 export default function EventDetailPage() {
   const { eid = '' } = useParams()
 
-  const [event, setEvent] = useState<EventInfo | null>(null)
+  // [Pattern:Observer] Observer: 이벤트 Store를 구독한다. 다른 멤버가 송금을 확인해 status가 바뀌어도 Store가 알려 다시 그린다.
+  // [Pattern: Repository] Client: Store의 원본은 저장소 인터페이스의 watchById다. Firestore 경로는 모른다.
+  const eventStore = useMemo(() => new SnapshotStore(eventRepository.watchById(eid)), [eid])
+  const eventState = useStore(eventStore)
+
   const [members, setMembers] = useState<MemberInfo[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [membersLoading, setMembersLoading] = useState(true)
+  const [membersError, setMembersError] = useState<string | null>(null)
   const [copyMessage, setCopyMessage] = useState<string | null>(null)
 
-  // silent면 로딩 화면 없이 다시 읽는다(화면 상태를 유지한 채 갱신할 때).
-  const load = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true)
-    setError(null)
-    try {
-      // [Pattern: Repository] Client: 저장소 인터페이스로만 읽는다. Firestore 경로와 쿼리는 모른다.
-      const found = await eventRepository.findById(eid)
-      if (!found) {
-        setError('이벤트를 찾을 수 없습니다.')
-        return
-      }
-      setEvent(found)
-      setMembers(await memberRepository.listByEvent(eid))
-    } catch (err) {
-      console.error(err)
-      if (errorCode(err) === 'permission-denied') {
-        // 비멤버는 Rules에서 읽기가 거절된다.
-        setError('이 이벤트에 접근할 권한이 없습니다. 초대 링크로 먼저 참여해 주세요.')
-      } else {
-        setError('이벤트를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')
-      }
-    } finally {
-      if (!silent) setLoading(false)
+  // 멤버 목록은 정산 중에 바뀌지 않으므로 실시간이 아니라 한 번 읽는다(변경 전과 같음).
+  useEffect(() => {
+    let cancelled = false
+    setMembersLoading(true)
+    setMembersError(null)
+    memberRepository
+      .listByEvent(eid)
+      .then((list) => {
+        if (!cancelled) setMembers(list)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        console.error(err)
+        setMembersError(loadErrorMessage(err))
+      })
+      .finally(() => {
+        if (!cancelled) setMembersLoading(false)
+      })
+    return () => {
+      cancelled = true
     }
   }, [eid])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    if (eventState.status === 'error') console.error(eventState.error)
+  }, [eventState])
+
+  const event = eventState.status === 'ready' ? eventState.data : null
+  const error =
+    eventState.status === 'error'
+      ? loadErrorMessage(eventState.error)
+      : eventState.status === 'ready' && !eventState.data
+        ? '이벤트를 찾을 수 없습니다.'
+        : membersError
+  const loading = eventState.status === 'loading' || membersLoading
 
   // HashRouter를 쓰므로 초대 링크는 #/join/... 형태다.
   const inviteLink = event
@@ -134,7 +153,7 @@ export default function EventDetailPage() {
       />
 
       {isOwner && state.canStartSettlement && (
-        <StartSettlementSection eid={eid} onStarted={() => void load(true)} />
+        <StartSettlementSection eid={eid} />
       )}
 
       {state.isArchived && (
@@ -148,7 +167,6 @@ export default function EventDetailPage() {
           eid={eid}
           me={auth.currentUser.uid}
           members={members}
-          onEventChanged={() => void load(true)}
           readOnly={!state.acceptsTransferUpdates}
         />
       )}

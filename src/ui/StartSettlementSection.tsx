@@ -41,11 +41,9 @@ function toSettlementExpense(expense: ExpenseInfo): SettlementExpense {
 
 type Props = {
   eid: string
-  /** 정산 시작이 저장된 뒤 호출한다. 부모가 이벤트를 다시 읽는다. */
-  onStarted: () => void
 }
 
-export default function StartSettlementSection({ eid, onStarted }: Props) {
+export default function StartSettlementSection({ eid }: Props) {
   const [confirming, setConfirming] = useState(false)
   // 폼에는 고른 정산 방식 값(settlementMode)만 둔다.
   const [mode, setMode] = useState<SettlementMode>(strategyFactory.settlementModes[0])
@@ -67,8 +65,8 @@ export default function StartSettlementSection({ eid, onStarted }: Props) {
         throw new InputError('송금 건수가 너무 많아 한 번에 정산을 시작할 수 없습니다.')
       }
       await eventRepository.startSettlement(eid, plan)
+      // 화면 갱신은 이벤트 Store가 알린다(status가 바뀌면 이 영역이 사라진다).
       setConfirming(false)
-      onStarted()
     } catch (err) {
       console.error(err)
       if (err instanceof InputError) {

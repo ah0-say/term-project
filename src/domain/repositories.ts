@@ -44,6 +44,12 @@ export interface NewExpense {
 
 export type RoundWithExpenses = RoundInfo & { expenses: ExpenseInfo[] }
 
+/**
+ * 실시간 구독. 지금 값과 이후 바뀐 값을 next로 계속 받고, 실패하면 fail을 한 번 받는다.
+ * 돌려준 함수를 부르면 구독을 끊는다.
+ */
+export type Watch<T> = (next: (data: T) => void, fail: (error: unknown) => void) => () => void
+
 /** 받는 사람이 확인하려는 송금이 아직 sent가 아닐 때 던진다. */
 export class TransferNotSentError extends Error {
   constructor() {
@@ -55,6 +61,8 @@ export class TransferNotSentError extends Error {
 export interface EventRepository {
   /** 없으면 null. */
   findById(eid: string): Promise<EventInfo | null>
+  /** findById의 실시간 버전. 없으면 null. */
+  watchById(eid: string): Watch<EventInfo | null>
   /** uid가 멤버인 이벤트 목록. 순서는 보장하지 않는다. */
   findByMember(uid: string): Promise<EventInfo[]>
   /** 이벤트와 방장 멤버 문서를 한 번에 만들고 새 이벤트 id를 돌려준다. */
@@ -85,6 +93,8 @@ export interface RoundRepository {
 export interface TransferRepository {
   /** (fromUid, toUid) 순으로 정렬해 돌려준다. */
   listByEvent(eid: string): Promise<TransferInfo[]>
+  /** listByEvent의 실시간 버전. 같은 순서로 정렬해 돌려준다. */
+  watchByEvent(eid: string): Watch<TransferInfo[]>
   /** 보내는 사람: pending → sent. */
   markSent(eid: string, tid: string): Promise<void>
   /**
