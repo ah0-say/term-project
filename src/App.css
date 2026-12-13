@@ -270,27 +270,35 @@
   background: linear-gradient(var(--stamp), var(--stamp)) no-repeat 0 50% / 100% 1px;
 }
 
+/* 상태 배지: 테두리만 있는 도장. 끝난 상태(정산 완료, 받음 확인)는 빨간 도장을 비스듬히 찍는다. */
 .badge {
+  --rot: 0deg;
   display: inline-block;
   margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 10px;
+  padding: 0 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
   font-size: 12px;
-  background: #e0e0e0;
-  color: #333;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  vertical-align: 1px;
+  transform: rotate(var(--rot));
 }
 
-.badge-open {
-  background: #e3f2fd;
-  color: #1565c0;
+.badge-open,
+.badge-transfer-sent {
+  color: var(--ink);
 }
 
-.badge-settling {
-  background: #fff3e0;
-  color: #e65100;
+.badge-settling,
+.badge-transfer-pending {
+  color: var(--ink-soft);
+  border-style: dashed;
 }
 
-.badge-settled {
-  background: #e8f5e9;
-  color: #2e7d32;
+.badge-settled,
+.badge-transfer-confirmed {
+  --rot: -4deg;
+  color: var(--stamp);
 }
