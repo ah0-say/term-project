@@ -60,3 +60,11 @@ npm run test:rules
   - `--project`로 준 demo 프로젝트 ID와 `firebase.json` 설정 충돌
   - `firestore.rules` 문법 오류
 - `npm run lint`는 `set-state-in-effect` 경고가 있지만 경고라서 CI를 실패시키지 않는다.
+
+## 배포 (JCloud)
+
+- 서비스 주소: http://s.jedutools.io:23233
+- 인스턴스: JCloud students 프로젝트, Ubuntu 24.04, micro(2 vCPU, 2GB), 내부 IP 10.0.3.233
+- 웹 서버: nginx가 `/var/www/html`의 빌드 결과물(`dist`)을 80번 포트로 제공한다.
+- 외부 포트: [JCloud 포트 가이드](https://jhelper.jedutools.io/JCloud/2PortGuide) 규칙(서비스 번호 + 내부 IP 셋째 자리 + 넷째 자리)에 따라
+  HTTP(80)는 `s.jedutools.io:23233`, SSH는 `s.jedutools.io:13233`이다.
