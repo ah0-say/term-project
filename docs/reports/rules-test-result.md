@@ -43,7 +43,7 @@
 
 ### 아직 확인하지 않은 것
 
-- **로컬 실행.** 작성자 PC에 Java가 없어 로컬에서는 `npm run test:rules`가 에뮬레이터 시작 단계에서 실패한다(`Could not spawn java -version`). 로컬 결과는 없다.
+- ~~**로컬 실행.**~~ 2026-12-13 Java 21을 설치하고 로컬에서 실행해 75/75 통과를 확인했다(위 "추가: 로컬 실행 결과").
 - **실제 Firebase 프로젝트에 배포된 Rules와의 일치.** 이 테스트는 저장소의 `firestore.rules`를 에뮬레이터에 올려 검증한 것이다. 실제 프로젝트(`termproject-e4831`)에 배포된 Rules가 이 파일과 같은지는 확인하지 않았다. 배포 후 Firebase 콘솔의 Rules와 비교하거나 `firebase deploy --only firestore:rules`로 맞춰야 한다.
 - **테스트하지 않은 규칙.** shares 합계 == amount처럼 Rules가 원래 검증하지 않는 항목은 테스트도 없다(아래 "한계와 참고").
 
