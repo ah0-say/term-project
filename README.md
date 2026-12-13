@@ -68,3 +68,20 @@ npm run test:rules
 - 웹 서버: nginx가 `/var/www/html`의 빌드 결과물(`dist`)을 80번 포트로 제공한다.
 - 외부 포트: [JCloud 포트 가이드](https://jhelper.jedutools.io/JCloud/2PortGuide) 규칙(서비스 번호 + 내부 IP 셋째 자리 + 넷째 자리)에 따라
   HTTP(80)는 `s.jedutools.io:23233`, SSH는 `s.jedutools.io:13233`이다.
+
+### 재배포
+
+`ah0say` 최신 상태에서 빌드해 서버로 올린다.
+
+```bash
+# 로컬
+git switch ah0say && git pull
+npm ci
+npm run build
+scp -i <키파일.pem> -P 13233 -r dist ubuntu@s.jedutools.io:~/
+
+# 서버 (ssh -i <키파일.pem> -p 13233 ubuntu@s.jedutools.io)
+sudo rm -rf /var/www/html/* && sudo cp -r ~/dist/* /var/www/html/
+```
+
+키 파일(.pem)과 테스트 계정 정보는 저장소에 넣지 않는다(LMS 제출란에만 적는다).
