@@ -10,7 +10,7 @@ import {
   type SharesResult,
   type SplitStrategy,
 } from './strategies'
-import type { SettlementMode, SplitType } from './types'
+import type { SettlementExpense, SettlementMode, SettlementTransfer, SplitType } from './types'
 
 // 저장 값(splitType, settlementMode)이나 화면 입력 값(select, radio의 문자열)으로 전략 객체를 만든다.
 // 호출하는 쪽은 어떤 클래스가 만들어지는지 모른다.
@@ -107,5 +107,45 @@ export class CustomSplitCreator extends SplitStrategyCreator {
   }
 }
 
+// ---------- 정산 전략 ----------
+
+// [Pattern: Factory Method] Creator: 정산 전략으로 송금 목록을 만드는 절차는 알지만, 어떤 전략을 만들지는 모른다.
+export abstract class SettlementStrategyCreator {
+  /** 이 Creator가 만드는 전략의 settlementMode. 선택지와 저장 값으로 쓴다. */
+  abstract readonly mode: SettlementMode
+
+  // [Pattern: Factory Method] factory method: 하위 클래스가 오버라이드해서 구체 전략을 만든다.
+  abstract createStrategy(): SettlementStrategy
+
+  // [Pattern: Factory Method] Creator의 상위 알고리즘: 만든 전략으로 송금 목록을 계산한다.
+  settle(expenses: readonly SettlementExpense[]): SettlementTransfer[] {
+    return this.createStrategy().settle(expenses)
+  }
+}
+
+// [Pattern: Factory Method] ConcreteCreator: 기본 정산(쌍별 상계) 전략을 만든다.
+export class PairwiseSettlementCreator extends SettlementStrategyCreator {
+  readonly mode = 'pairwise'
+
+  createStrategy(): SettlementStrategy {
+    return new PairwiseSettlementStrategy()
+  }
+}
+
+// [Pattern: Factory Method] ConcreteCreator: 송금 횟수 줄이기(근사) 전략을 만든다.
+export class ReducedSettlementCreator extends SettlementStrategyCreator {
+  readonly mode = 'reduced'
+
+  createStrategy(): SettlementStrategy {
+    return new ReducedSettlementStrategy()
+  }
+}
+
 /** 앱이 쓰는 분할 Creator 목록. 순서가 화면 선택지 순서이고 첫 번째가 기본값이다. */
 export const DEFAULT_SPLIT_CREATORS: readonly SplitStrategyCreator[] = [new EqualSplitCreator(), new CustomSplitCreator()]
+
+/** 앱이 쓰는 정산 Creator 목록. 순서가 화면 선택지 순서이고 첫 번째가 기본값이다. */
+export const DEFAULT_SETTLEMENT_CREATORS: readonly SettlementStrategyCreator[] = [
+  new PairwiseSettlementCreator(),
+  new ReducedSettlementCreator(),
+]
