@@ -60,3 +60,34 @@ npm run test:rules
   - `--project`로 준 demo 프로젝트 ID와 `firebase.json` 설정 충돌
   - `firestore.rules` 문법 오류
 - `npm run lint`는 `set-state-in-effect` 경고가 있지만 경고라서 CI를 실패시키지 않는다.
+
+## 배포 (JCloud)
+
+- 서비스 주소: http://s.jedutools.io:23233
+- 인스턴스: JCloud students 프로젝트, Ubuntu 24.04, micro(2 vCPU, 2GB), 내부 IP 10.0.3.233
+- 웹 서버: nginx가 `/var/www/html`의 빌드 결과물(`dist`)을 80번 포트로 제공한다.
+- 외부 포트: [JCloud 포트 가이드](https://jhelper.jedutools.io/JCloud/2PortGuide) 규칙(서비스 번호 + 내부 IP 셋째 자리 + 넷째 자리)에 따라
+  HTTP(80)는 `s.jedutools.io:23233`, SSH는 `s.jedutools.io:13233`이다.
+
+### 재배포
+
+`ah0say` 최신 상태에서 빌드해 서버로 올린다.
+
+```bash
+# 로컬
+git switch ah0say && git pull
+npm ci
+npm run build
+scp -i <키파일.pem> -P 13233 -r dist ubuntu@s.jedutools.io:~/
+
+# 서버 (ssh -i <키파일.pem> -p 13233 ubuntu@s.jedutools.io)
+sudo rm -rf /var/www/html/* && sudo cp -r ~/dist/* /var/www/html/
+```
+
+키 파일(.pem)과 테스트 계정 정보는 저장소에 넣지 않는다(LMS 제출란에만 적는다).
+
+### 배포 환경 설정
+
+- Firebase Authentication의 승인된 도메인에 `s.jedutools.io`를 추가했다(포트는 넣지 않는다).
+- 라우팅은 HashRouter(`/#/...`)라서 새로고침해도 nginx가 항상 `index.html`을 돌려주므로 서버 fallback 설정이 필요 없다.
+- 배포 주소에서 로그인, 로그아웃, 새로고침 후 데이터 유지, 초대 링크 참여, 비멤버 접근 거절을 직접 확인했다.
