@@ -1,172 +1,408 @@
+/* 공통: 영수증 용지(카드), 입력칸, 버튼, 안내 문구 */
 .center-text {
   text-align: center;
   margin-top: 4rem;
+  color: var(--ink-soft);
 }
 
+/* 카드 위아래를 톱니 모양으로 잘라 뜯어낸 영수증처럼 보이게 한다. */
 .card {
-  max-width: 360px;
-  margin: 3rem auto;
-  padding: 1.5rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  --tooth: 8px;
+  position: relative;
+  max-width: 400px;
+  margin: 28px auto;
+  padding: 28px 24px 32px;
+  background: var(--paper);
+  filter: drop-shadow(0 6px 10px rgba(31, 30, 28, 0.12));
   text-align: left;
+}
+
+.card::before,
+.card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--tooth);
+  background:
+    linear-gradient(135deg, var(--paper) 50%, transparent 50%) 0 0 / calc(var(--tooth) * 2) 100%,
+    linear-gradient(225deg, var(--paper) 50%, transparent 50%) 0 0 / calc(var(--tooth) * 2) 100%;
+}
+
+.card::before {
+  top: calc(var(--tooth) * -1);
+  transform: scaleY(-1);
+}
+
+.card::after {
+  bottom: calc(var(--tooth) * -1);
+}
+
+.card.wide {
+  max-width: 560px;
+}
+
+/* 제목은 영수증 상호명처럼 가운데, 아래는 이중선 */
+.card h1 {
+  font-size: 22px;
+  text-align: center;
+  letter-spacing: 0.04em;
+  padding-bottom: 12px;
+  margin: 8px 0 12px;
+  border-bottom: 3px double var(--ink);
+}
+
+/* 소제목은 양옆 점선 사이에 둔다:  - - - 송금 - - - */
+.card h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  margin-top: 6px;
+}
+
+.card h2::before,
+.card h2::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--rule);
+}
+
+.card h3 {
+  font-size: 15px;
+}
+
+.card section {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .card form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  margin-top: 8px;
 }
 
 .card label {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 15px;
+  font-size: 13px;
+  color: var(--ink-soft);
 }
 
-.card input {
+/* 입력칸은 밑줄만 남겨 영수증 서명란처럼 */
+.card input,
+.card select {
   font: inherit;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  color: var(--ink);
+  padding: 6px 2px;
+  border: none;
+  border-bottom: 1px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  transition: box-shadow var(--dur) var(--ease);
+}
+
+.card input:focus,
+.card select:focus {
+  outline: none;
+  box-shadow: 0 1px 0 0 var(--ink);
+}
+
+.card input[type='checkbox'] {
+  width: auto;
+  padding: 0;
+  accent-color: var(--ink);
 }
 
 .card button {
   font: inherit;
-  padding: 8px 12px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 10px 14px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--paper);
   cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    transform 100ms var(--ease);
+}
+
+.card button:hover:not(:disabled) {
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .card button:disabled {
-  opacity: 0.6;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
+/* 보조 동작(로그아웃, 표 펼치기)은 글자 버튼으로 */
 .card button.link {
   margin-top: 12px;
+  padding: 0;
   border: none;
   background: none;
+  color: var(--ink-soft);
+  font-weight: 400;
+  letter-spacing: 0;
   text-decoration: underline;
-  padding: 0;
+  text-underline-offset: 3px;
+}
+
+.card button.link:hover:not(:disabled) {
+  background: none;
+  color: var(--ink);
+}
+
+.card button.small {
+  padding: 1px 8px;
+  margin-left: 8px;
+  font-size: 12px;
+  background: transparent;
+  color: var(--ink);
+}
+
+.card button.small:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .error {
-  color: #d32f2f;
-  font-size: 14px;
-  margin: 0;
+  color: var(--stamp);
+  border: 1px dashed var(--stamp);
+  background: var(--stamp-soft);
+  padding: 8px 10px;
+  font-size: 13px;
 }
 
-/* 이벤트 목록·상세 */
-.card section {
-  margin-top: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.card h2 {
-  font-size: 17px;
-  margin: 0;
+.error::before {
+  content: '! ';
+  font-weight: 700;
 }
 
 .muted {
-  color: #757575;
-  font-size: 14px;
-  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
 }
 
+/* 목록과 차수: 줄마다 점선, 금액은 굵게 */
 .event-list {
   list-style: none;
   padding: 0;
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 .event-list li {
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--rule);
 }
 
-.badge {
-  display: inline-block;
+.event-list li:last-child {
+  border-bottom: none;
+}
+
+.event-list li a {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.event-list li a:hover {
+  text-decoration: underline;
+}
+
+.event-list strong {
+  font-weight: 700;
+}
+
+/* 목록 안의 버튼(받았어요 등)은 줄 높이에 맞게 작게 */
+.event-list li button:not(.link):not(.small) {
+  padding: 2px 10px;
   margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 10px;
-  font-size: 12px;
-  background: #e0e0e0;
-  color: #333;
+  font-size: 13px;
 }
 
-.badge-open {
-  background: #e3f2fd;
-  color: #1565c0;
-}
-
-.badge-settling {
-  background: #fff3e0;
-  color: #e65100;
-}
-
-.badge-settled {
-  background: #e8f5e9;
-  color: #2e7d32;
-}
-
-
-/* 이벤트 상세: 차수와 지출 */
-.card.wide {
-  max-width: 560px;
-}
-
+/* 차수 하나는 영수증 안의 소계 묶음 */
 .round-box {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 14px 0 4px;
+  border-top: 1px solid var(--ink);
 }
 
 .round-box h3 {
-  font-size: 16px;
-  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--rule);
 }
 
 .round-box fieldset {
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  border: 1px dashed var(--rule);
+  padding: 8px 12px;
+}
+
+.round-box legend {
+  font-size: 12px;
+  color: var(--ink-soft);
+  padding: 0 4px;
 }
 
 .card label.check {
   flex-direction: row;
   align-items: center;
   gap: 8px;
+  color: var(--ink);
 }
 
-.card input[type='checkbox'] {
-  width: auto;
+/* 취소한 지출은 지우지 않고 빨간 줄로 그어 무효 처리한 영수증 항목처럼 */
+.cancelled {
+  color: var(--ink-soft);
+  background: linear-gradient(var(--stamp), var(--stamp)) no-repeat 0 50% / 100% 1px;
 }
 
-.card select {
-  font: inherit;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+/* 상태 배지: 테두리만 있는 도장. 끝난 상태(정산 완료, 받음 확인)는 빨간 도장을 비스듬히 찍는다. */
+.badge {
+  --rot: 0deg;
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  vertical-align: 1px;
+  transform: rotate(var(--rot));
+}
+
+.badge-open,
+.badge-transfer-sent {
+  color: var(--ink);
+}
+
+.badge-settling,
+.badge-transfer-pending {
+  color: var(--ink-soft);
+  border-style: dashed;
+}
+
+.badge-settled,
+.badge-transfer-confirmed {
+  --rot: -4deg;
+  color: var(--stamp);
+}
+
+/* 애니메이션 1: 영수증이 프린터에서 위에서부터 출력되듯 화면이 나타나고, 새 항목은 한 줄씩 인쇄된다. */
+@keyframes print-out {
+  from {
+    clip-path: inset(-20px -20px 100% -20px);
+    transform: translateY(-12px);
+  }
+  to {
+    clip-path: inset(-20px -20px -20px -20px);
+    transform: none;
+  }
+}
+
+.card {
+  animation: print-out 700ms var(--ease) backwards;
+}
+
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.event-list li,
+.round-box {
+  animation: line-in 240ms var(--ease) backwards;
+}
+
+/* 애니메이션 2: 지출을 취소하면 빨간 줄이 왼쪽부터 그어지고, 송금 상태가 바뀌면 도장이 쾅 찍힌다. */
+@keyframes strike {
+  from {
+    background-size: 0 1px;
+  }
+  to {
+    background-size: 100% 1px;
+  }
 }
 
 .cancelled {
-  text-decoration: line-through;
-  color: #9e9e9e;
+  transition: color 300ms var(--ease);
+  animation: strike 400ms var(--ease) backwards;
 }
 
-.card button.small {
-  padding: 2px 8px;
-  margin-left: 8px;
-  font-size: 13px;
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--rot)) scale(1.8);
+  }
+  70% {
+    opacity: 1;
+    transform: rotate(var(--rot)) scale(0.94);
+  }
+  100% {
+    transform: rotate(var(--rot)) scale(1);
+  }
+}
+
+.badge {
+  animation: stamp 320ms var(--ease) backwards;
+}
+
+/* 애니메이션 3: 오류 안내 흔들림, 버튼 눌림, 동작 줄이기 설정 대응 */
+@keyframes shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+.error {
+  animation: shake 360ms var(--ease);
+}
+
+.card button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* 운영체제에서 동작 줄이기를 켠 사용자에게는 애니메이션을 끈다. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
 }

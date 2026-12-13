@@ -144,7 +144,7 @@ export default function TransferSection({ eid, me, members, readOnly = false, hi
           {outgoing.map((t) => (
             <li key={t.id}>
               {nameOf(t.toUid)}에게 <strong>{formatWon(t.amount)}</strong>
-              <span className="muted"> · {TRANSFER_STATUS_LABEL[t.status]}</span>
+              <span key={t.status} className={`badge badge-transfer-${t.status}`}>{TRANSFER_STATUS_LABEL[t.status]}</span>
               {/* [Pattern: State] Client: 어떤 버튼을 보일지는 송금 상태 객체가 답한다. */}
               {!readOnly && transferStateOf(t.status).canMarkSent && (
                 <label>
@@ -171,7 +171,7 @@ export default function TransferSection({ eid, me, members, readOnly = false, hi
           {incoming.map((t) => (
             <li key={t.id}>
               {nameOf(t.fromUid)}에게서 <strong>{formatWon(t.amount)}</strong>
-              <span className="muted"> · {TRANSFER_STATUS_LABEL[t.status]}</span>
+              <span key={t.status} className={`badge badge-transfer-${t.status}`}>{TRANSFER_STATUS_LABEL[t.status]}</span>
               {!readOnly && transferStateOf(t.status).canConfirm && (
                 <button type="button" disabled={busyId !== null} onClick={() => void handleConfirmed(t)}>
                   {busyId === t.id ? '저장 중…' : '받았어요'}
@@ -194,7 +194,7 @@ export default function TransferSection({ eid, me, members, readOnly = false, hi
             {transfers.map((t) => (
               <li key={t.id}>
                 {nameOf(t.fromUid)} → {nameOf(t.toUid)} <strong>{formatWon(t.amount)}</strong>
-                <span className="muted"> · {TRANSFER_STATUS_LABEL[t.status]}</span>
+                <span key={t.status} className={`badge badge-transfer-${t.status}`}>{TRANSFER_STATUS_LABEL[t.status]}</span>
               </li>
             ))}
           </ul>
