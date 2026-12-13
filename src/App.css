@@ -302,3 +302,35 @@
   --rot: -4deg;
   color: var(--stamp);
 }
+
+/* 애니메이션 1: 영수증이 프린터에서 위에서부터 출력되듯 화면이 나타나고, 새 항목은 한 줄씩 인쇄된다. */
+@keyframes print-out {
+  from {
+    clip-path: inset(-20px -20px 100% -20px);
+    transform: translateY(-12px);
+  }
+  to {
+    clip-path: inset(-20px -20px -20px -20px);
+    transform: none;
+  }
+}
+
+.card {
+  animation: print-out 700ms var(--ease) backwards;
+}
+
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.event-list li,
+.round-box {
+  animation: line-in 240ms var(--ease) backwards;
+}
