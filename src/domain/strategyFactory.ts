@@ -1,4 +1,5 @@
 import {
+  computeShares,
   CustomSplitStrategy,
   EqualSplitStrategy,
   PairwiseSettlementStrategy,
@@ -6,6 +7,7 @@ import {
   SETTLEMENT_STRATEGIES,
   SPLIT_STRATEGIES,
   type SettlementStrategy,
+  type SharesResult,
   type SplitStrategy,
 } from './strategies'
 import type { SettlementMode, SplitType } from './types'
@@ -64,3 +66,46 @@ export class DefaultStrategyFactory implements StrategyFactory {
 
 // [Pattern: Factory] 앱이 쓰는 Factory 인스턴스. 호출부는 인터페이스 타입으로만 받는다.
 export const strategyFactory: StrategyFactory = new DefaultStrategyFactory()
+
+// 수업 자료 07-02 Factory Method 구조로 옮기는 중이다. Creator가 전략을 만들고, 다음 단계에서 Factory가 Creator를 쓰도록 바꾼다.
+
+// ---------- 분할 전략 ----------
+
+// [Pattern: Factory Method] Creator: 분할 전략으로 분담액을 계산하는 절차는 알지만, 어떤 전략을 만들지는 모른다.
+export abstract class SplitStrategyCreator {
+  /** 이 Creator가 만드는 전략의 splitType. 선택지와 저장 값으로 쓴다. */
+  abstract readonly type: SplitType
+
+  // [Pattern: Factory Method] factory method: 하위 클래스가 오버라이드해서 구체 전략을 만든다.
+  abstract createStrategy(): SplitStrategy
+
+  // [Pattern: Factory Method] Creator의 상위 알고리즘: 만든 전략으로 분할 → 키와 합계 검사를 같은 순서로 한다.
+  computeShares(
+    amount: number,
+    participantIds: readonly string[],
+    inputs: Readonly<Record<string, string>> = {},
+  ): SharesResult {
+    return computeShares(this.createStrategy(), amount, participantIds, inputs)
+  }
+}
+
+// [Pattern: Factory Method] ConcreteCreator: 균등분할 전략을 만든다.
+export class EqualSplitCreator extends SplitStrategyCreator {
+  readonly type = 'equal'
+
+  createStrategy(): SplitStrategy {
+    return new EqualSplitStrategy()
+  }
+}
+
+// [Pattern: Factory Method] ConcreteCreator: 직접입력분할 전략을 만든다.
+export class CustomSplitCreator extends SplitStrategyCreator {
+  readonly type = 'custom'
+
+  createStrategy(): SplitStrategy {
+    return new CustomSplitStrategy()
+  }
+}
+
+/** 앱이 쓰는 분할 Creator 목록. 순서가 화면 선택지 순서이고 첫 번째가 기본값이다. */
+export const DEFAULT_SPLIT_CREATORS: readonly SplitStrategyCreator[] = [new EqualSplitCreator(), new CustomSplitCreator()]
