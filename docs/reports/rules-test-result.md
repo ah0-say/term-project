@@ -14,6 +14,27 @@
 | 실행 시각 | 2026-12-02 13:09 UTC |
 | 결과 | **65/65 통과**, 실패 0건 |
 
+## 추가: 로컬 실행 결과 (2026-12-13)
+
+| 항목 | 내용 |
+|---|---|
+| 실행 환경 | Windows, Git Bash, Java 21 (Temurin), Firebase 에뮬레이터(auth 9099, firestore 8080) |
+| 실행 명령 | `npm run test:rules` |
+| 대상 커밋 | `9977b7d` (`ah0say`, 실행 당시 로컬 최신) |
+| 실행 시각 | 2026-12-13 22:27 KST |
+| 결과 | **5 files, 75/75 통과**, 실패 0건, 9.36s |
+
+| 테스트 파일 | 건수 | 결과 |
+|---|---|---|
+| `outsider.test.ts` (비로그인, 비멤버) | 16 | 통과 |
+| `member-owner.test.ts` (멤버, 방장) | 22 | 통과 |
+| `transfers.test.ts` (송금 상태 전이) | 17 | 통과 |
+| `settled.test.ts` (settled 읽기 전용) | 10 | 통과 |
+| `repositories.test.ts` (Firestore 저장소 구현체 + Rules) | 10 | 통과 |
+
+- 12/2 GitHub Actions 실행(65건) 이후 `repositories.test.ts` 10건이 추가되어 75건이 되었다. 추가된 10건도 로컬에서 통과했다.
+- 실행 로그의 `PERMISSION_DENIED` 출력은 "거절"을 기대하는 케이스에서 Firestore SDK가 남기는 로그다. 해당 케이스들은 거절되었기 때문에 통과로 집계되었다.
+
 ### 실제로 실행해서 확인한 것
 
 - GitHub Actions에서 에뮬레이터를 띄워 `tests/rules`의 65건을 실행했고 모두 통과했다. job과 `npm run test:rules` 단계의 결론이 success다.
@@ -22,8 +43,8 @@
 
 ### 아직 확인하지 않은 것
 
-- **로컬 실행.** 작성자 PC에 Java가 없어 로컬에서는 `npm run test:rules`가 에뮬레이터 시작 단계에서 실패한다(`Could not spawn java -version`). 로컬 결과는 없다.
-- **실제 Firebase 프로젝트에 배포된 Rules와의 일치.** 이 테스트는 저장소의 `firestore.rules`를 에뮬레이터에 올려 검증한 것이다. 실제 프로젝트(`termproject-e4831`)에 배포된 Rules가 이 파일과 같은지는 확인하지 않았다. 배포 후 Firebase 콘솔의 Rules와 비교하거나 `firebase deploy --only firestore:rules`로 맞춰야 한다.
+- ~~**로컬 실행.**~~ 2026-12-13 Java 21을 설치하고 로컬에서 실행해 75/75 통과를 확인했다(위 "추가: 로컬 실행 결과").
+- ~~**실제 Firebase 프로젝트에 배포된 Rules와의 일치.**~~ 2026-12-13 `npx firebase deploy --only firestore`로 저장소의 `firestore.rules`와 `firestore.indexes.json`을 실제 프로젝트(`termproject-e4831`)에 배포해, 에뮬레이터에서 검증한 Rules와 배포된 Rules를 일치시켰다. 이후 배포 주소에서 로그인, 이벤트·지출 저장, 비멤버 접근 거절을 다시 확인한다.
 - **테스트하지 않은 규칙.** shares 합계 == amount처럼 Rules가 원래 검증하지 않는 항목은 테스트도 없다(아래 "한계와 참고").
 
 ## 준비 상태(공통)

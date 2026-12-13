@@ -55,10 +55,7 @@ npm run test:rules
 
 ### 알려진 한계
 
-- **`rules-emulator` job은 아직 GitHub Actions에서 실행해 보지 못했다.** 작성자의 PC에 Java가 없어 에뮬레이터를 로컬에서도 돌려 보지 못했다. 첫 실행이 실패하면 아래 항목을 먼저 의심한다. 해결 여부는 첫 실행 결과로 확인해 이 절을 고친다.
-  - 에뮬레이터 jar 다운로드 실패(네트워크)
-  - `--project`로 준 demo 프로젝트 ID와 `firebase.json` 설정 충돌
-  - `firestore.rules` 문법 오류
+- `rules-emulator` job은 2026-12-02 GitHub Actions에서 65/65 통과했고, 2026-12-13 로컬(Windows, Java 21)에서도 75/75 통과했다. 자세한 결과는 [docs/reports/rules-test-result.md](docs/reports/rules-test-result.md)에 있다.
 - `npm run lint`는 `set-state-in-effect` 경고가 있지만 경고라서 CI를 실패시키지 않는다.
 
 ## 배포 (JCloud)
