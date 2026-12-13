@@ -44,7 +44,7 @@
 ### 아직 확인하지 않은 것
 
 - ~~**로컬 실행.**~~ 2026-12-13 Java 21을 설치하고 로컬에서 실행해 75/75 통과를 확인했다(위 "추가: 로컬 실행 결과").
-- **실제 Firebase 프로젝트에 배포된 Rules와의 일치.** 이 테스트는 저장소의 `firestore.rules`를 에뮬레이터에 올려 검증한 것이다. 실제 프로젝트(`termproject-e4831`)에 배포된 Rules가 이 파일과 같은지는 확인하지 않았다. 배포 후 Firebase 콘솔의 Rules와 비교하거나 `firebase deploy --only firestore:rules`로 맞춰야 한다.
+- ~~**실제 Firebase 프로젝트에 배포된 Rules와의 일치.**~~ 2026-12-13 `npx firebase deploy --only firestore`로 저장소의 `firestore.rules`와 `firestore.indexes.json`을 실제 프로젝트(`termproject-e4831`)에 배포해, 에뮬레이터에서 검증한 Rules와 배포된 Rules를 일치시켰다. 이후 배포 주소에서 로그인, 이벤트·지출 저장, 비멤버 접근 거절을 다시 확인한다.
 - **테스트하지 않은 규칙.** shares 합계 == amount처럼 Rules가 원래 검증하지 않는 항목은 테스트도 없다(아래 "한계와 참고").
 
 ## 준비 상태(공통)
