@@ -1,4 +1,57 @@
-# Factory 패턴: 분할과 정산 전략 생성 (#27)
+# Factory Method 패턴: 분할과 정산 전략 생성 (#27, Factory Method 보완)
+
+> **보완 내역.** 처음 구현(#27)은 `DefaultStrategyFactory` 한 클래스가 `switch`로 전략을 골라 `new`하는 구조였다.
+> 수업 자료 07-02는 이 형태를 Simple Factory로 구분하고 "상속에 의한 다형적 생성 확장 포인트가 없다"고 설명한다.
+> 그래서 07-02의 Factory Method 구조(Product, ConcreteProduct, Creator, ConcreteCreator)로 바꿨다.
+> 아래 1~ 절은 #27 당시 기록이다.
+
+## 0. 수업 자료 07-02 기준 구조
+
+| 역할 (07-02) | 우리 코드 | 하는 일 |
+|---|---|---|
+| Product | `SplitStrategy`, `SettlementStrategy` | 전략 인터페이스 |
+| ConcreteProduct | `EqualSplitStrategy`, `CustomSplitStrategy`, `PairwiseSettlementStrategy`, `ReducedSettlementStrategy` | 실제 계산 |
+| Creator | `SplitStrategyCreator`, `SettlementStrategyCreator` (추상 클래스) | factory method `createStrategy()`를 선언하고, 만든 전략을 쓰는 상위 알고리즘(`computeShares`, `settle`)을 가진다 |
+| ConcreteCreator | `EqualSplitCreator`, `CustomSplitCreator`, `PairwiseSettlementCreator`, `ReducedSettlementCreator` | `createStrategy()`를 오버라이드해 구체 전략을 `new`한다. **`new`는 여기에만 있다** |
+| Client | `DefaultStrategyFactory` → 화면(`RoundsSection`, `StartSettlementSection`), Facade(`SettlementService`) | 값(splitType, settlementMode)에 맞는 Creator를 골라 factory method를 부른다 |
+
+```mermaid
+classDiagram
+  class SplitStrategy { <<interface>> +split() }
+  class SplitStrategyCreator { <<abstract>> +type +createStrategy()* +computeShares() }
+  class EqualSplitCreator { +createStrategy() }
+  class CustomSplitCreator { +createStrategy() }
+  SplitStrategyCreator <|-- EqualSplitCreator
+  SplitStrategyCreator <|-- CustomSplitCreator
+  EqualSplitCreator ..> EqualSplitStrategy : new
+  CustomSplitCreator ..> CustomSplitStrategy : new
+  SplitStrategy <|.. EqualSplitStrategy
+  SplitStrategy <|.. CustomSplitStrategy
+  DefaultStrategyFactory o-- SplitStrategyCreator
+```
+
+### 변경 전후
+
+| | 변경 전 (#27) | 변경 후 |
+|---|---|---|
+| 전략 생성 위치 | `DefaultStrategyFactory`의 `switch` 안 | 각 ConcreteCreator의 `createStrategy()` |
+| 새 방식 추가 | `switch`에 `case` 추가(Factory 수정) | ConcreteProduct, ConcreteCreator를 추가하고 Creator 목록에 넣음(Factory 수정 없음, OCP) |
+| 테스트 대체 | Factory 인터페이스 전체를 가짜로 작성 | 테스트용 ConcreteCreator 하나만 주입 |
+
+호출부(`strategyFactory.createSplit`, `createSettlement`, `splitTypes`, `settlementModes`)는 그대로라서 화면과 Facade 코드는 바뀌지 않았다.
+
+### 검증
+
+`src/domain/strategyFactoryMethod.test.ts`
+- ConcreteCreator가 자기 type, mode의 전략을 새로 만든다.
+- Creator의 상위 알고리즘(`computeShares`, `settle`)이 하위 클래스가 만든 전략으로 동작한다(균등분할 10000÷3, SPEC 예시 1).
+- 테스트용 `FirstPaysAllCreator`를 목록에 넣기만 하면 Factory 코드 수정 없이 새 방식이 동작한다(OCP).
+
+기존 `strategyFactory.test.ts`는 수정 없이 그대로 통과해야 한다(호출부 동작이 같다는 근거).
+
+---
+
+<!-- 이전 제목: Factory 패턴: 분할과 정산 전략 생성 (#27) -->
 
 SPEC 6절 기준: **적용 위치** 전략 생성 / **인정 조건** splitType과 settlementMode에 따라 생성 / 담당 B.
 
