@@ -367,3 +367,42 @@
 .badge {
   animation: stamp 320ms var(--ease) backwards;
 }
+
+/* 애니메이션 3: 오류 안내 흔들림, 버튼 눌림, 동작 줄이기 설정 대응 */
+@keyframes shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+.error {
+  animation: shake 360ms var(--ease);
+}
+
+.card button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* 운영체제에서 동작 줄이기를 켠 사용자에게는 애니메이션을 끈다. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
