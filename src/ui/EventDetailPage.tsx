@@ -93,12 +93,37 @@ export default function EventDetailPage() {
     ? `${window.location.origin}${window.location.pathname}#/join/${eid}?code=${event.inviteCode}`
     : ''
 
+  // navigator.clipboard는 HTTPS나 localhost에서만 동작한다. JCloud 배포 주소는 http라서
+  // 클립보드 API가 없으므로, 숨긴 입력칸을 선택해 execCommand('copy')로 복사하는 방식으로 한 번 더 시도한다.
+  function copyWithSelection(text: string): boolean {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    let copied = false
+    try {
+      copied = document.execCommand('copy')
+    } catch {
+      copied = false
+    }
+    document.body.removeChild(area)
+    return copied
+  }
+
   async function handleCopy() {
     try {
+      if (!navigator.clipboard) throw new Error('클립보드 API 없음(http 주소)')
       await navigator.clipboard.writeText(inviteLink)
       setCopyMessage('초대 링크를 복사했습니다.')
     } catch {
-      setCopyMessage('복사하지 못했습니다. 링크를 직접 선택해 복사해 주세요.')
+      if (copyWithSelection(inviteLink)) {
+        setCopyMessage('초대 링크를 복사했습니다.')
+      } else {
+        setCopyMessage('복사하지 못했습니다. 링크를 직접 선택해 복사해 주세요.')
+      }
     }
   }
 
