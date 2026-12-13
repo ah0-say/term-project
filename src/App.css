@@ -334,3 +334,36 @@
 .round-box {
   animation: line-in 240ms var(--ease) backwards;
 }
+
+/* 애니메이션 2: 지출을 취소하면 빨간 줄이 왼쪽부터 그어지고, 송금 상태가 바뀌면 도장이 쾅 찍힌다. */
+@keyframes strike {
+  from {
+    background-size: 0 1px;
+  }
+  to {
+    background-size: 100% 1px;
+  }
+}
+
+.cancelled {
+  transition: color 300ms var(--ease);
+  animation: strike 400ms var(--ease) backwards;
+}
+
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--rot)) scale(1.8);
+  }
+  70% {
+    opacity: 1;
+    transform: rotate(var(--rot)) scale(0.94);
+  }
+  100% {
+    transform: rotate(var(--rot)) scale(1);
+  }
+}
+
+.badge {
+  animation: stamp 320ms var(--ease) backwards;
+}
