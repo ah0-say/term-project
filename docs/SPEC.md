@@ -74,7 +74,7 @@ shares는 균등분할이어도 계산 결과를 저장한다. 저장 시 shares
 | Repository | Firestore 접근 | 인터페이스와 Firestore 구현체 분리 | A |
 | Adapter | 문서와 도메인 객체 변환 | 도메인 인터페이스를 구현하는 Adapter 클래스 | A |
 | Strategy | 분할(균등, 직접입력)과 정산(쌍별, 횟수 줄이기) | 공통 인터페이스, 런타임 교체 | B |
-| Factory | 전략 생성 | splitType과 settlementMode에 따라 생성 | B |
+| Factory Method | 전략 생성 | splitType과 settlementMode에 따라 생성. 수업 자료 07-02 구조(Creator, ConcreteCreator의 factory method)를 따른다 | B (Factory Method 보완: A) |
 | Composite | 이벤트, 차수, 지출의 합계와 분담액 | 공통 인터페이스로 잎과 합성 객체를 동일하게 처리 | B |
 | Command | 지출 추가와 취소(undo 지원), 송금 확인(undo 미지원) | execute와 undo, 이력 스택 | B |
 | Observer | 화면 실시간 갱신 | 직접 만든 Store의 subscribe와 notify, onSnapshot은 그 안에서 연결 | 공통 |
