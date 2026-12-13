@@ -1,62 +1,198 @@
+/* 공통: 영수증 용지(카드), 입력칸, 버튼, 안내 문구 */
 .center-text {
   text-align: center;
   margin-top: 4rem;
+  color: var(--ink-soft);
 }
 
+/* 카드 위아래를 톱니 모양으로 잘라 뜯어낸 영수증처럼 보이게 한다. */
 .card {
-  max-width: 360px;
-  margin: 3rem auto;
-  padding: 1.5rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  --tooth: 8px;
+  position: relative;
+  max-width: 400px;
+  margin: 28px auto;
+  padding: 28px 24px 32px;
+  background: var(--paper);
+  filter: drop-shadow(0 6px 10px rgba(31, 30, 28, 0.12));
   text-align: left;
+}
+
+.card::before,
+.card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--tooth);
+  background:
+    linear-gradient(135deg, var(--paper) 50%, transparent 50%) 0 0 / calc(var(--tooth) * 2) 100%,
+    linear-gradient(225deg, var(--paper) 50%, transparent 50%) 0 0 / calc(var(--tooth) * 2) 100%;
+}
+
+.card::before {
+  top: calc(var(--tooth) * -1);
+  transform: scaleY(-1);
+}
+
+.card::after {
+  bottom: calc(var(--tooth) * -1);
+}
+
+.card.wide {
+  max-width: 560px;
+}
+
+/* 제목은 영수증 상호명처럼 가운데, 아래는 이중선 */
+.card h1 {
+  font-size: 22px;
+  text-align: center;
+  letter-spacing: 0.04em;
+  padding-bottom: 12px;
+  margin: 8px 0 12px;
+  border-bottom: 3px double var(--ink);
+}
+
+/* 소제목은 양옆 점선 사이에 둔다:  - - - 송금 - - - */
+.card h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  margin-top: 6px;
+}
+
+.card h2::before,
+.card h2::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--rule);
+}
+
+.card h3 {
+  font-size: 15px;
+}
+
+.card section {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .card form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  margin-top: 8px;
 }
 
 .card label {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 15px;
+  font-size: 13px;
+  color: var(--ink-soft);
 }
 
-.card input {
+/* 입력칸은 밑줄만 남겨 영수증 서명란처럼 */
+.card input,
+.card select {
   font: inherit;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  color: var(--ink);
+  padding: 6px 2px;
+  border: none;
+  border-bottom: 1px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  transition: box-shadow var(--dur) var(--ease);
+}
+
+.card input:focus,
+.card select:focus {
+  outline: none;
+  box-shadow: 0 1px 0 0 var(--ink);
+}
+
+.card input[type='checkbox'] {
+  width: auto;
+  padding: 0;
+  accent-color: var(--ink);
 }
 
 .card button {
   font: inherit;
-  padding: 8px 12px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 10px 14px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--paper);
   cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    transform 100ms var(--ease);
+}
+
+.card button:hover:not(:disabled) {
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .card button:disabled {
-  opacity: 0.6;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
+/* 보조 동작(로그아웃, 표 펼치기)은 글자 버튼으로 */
 .card button.link {
   margin-top: 12px;
+  padding: 0;
   border: none;
   background: none;
+  color: var(--ink-soft);
+  font-weight: 400;
+  letter-spacing: 0;
   text-decoration: underline;
-  padding: 0;
+  text-underline-offset: 3px;
+}
+
+.card button.link:hover:not(:disabled) {
+  background: none;
+  color: var(--ink);
+}
+
+.card button.small {
+  padding: 1px 8px;
+  margin-left: 8px;
+  font-size: 12px;
+  background: transparent;
+  color: var(--ink);
+}
+
+.card button.small:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .error {
-  color: #d32f2f;
-  font-size: 14px;
-  margin: 0;
+  color: var(--stamp);
+  border: 1px dashed var(--stamp);
+  background: var(--stamp-soft);
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.error::before {
+  content: '! ';
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--ink-soft);
+  font-size: 13px;
 }
 
 /* 이벤트 목록·상세 */
