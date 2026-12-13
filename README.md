@@ -85,3 +85,9 @@ sudo rm -rf /var/www/html/* && sudo cp -r ~/dist/* /var/www/html/
 ```
 
 키 파일(.pem)과 테스트 계정 정보는 저장소에 넣지 않는다(LMS 제출란에만 적는다).
+
+### 배포 환경 설정
+
+- Firebase Authentication의 승인된 도메인에 `s.jedutools.io`를 추가했다(포트는 넣지 않는다).
+- 라우팅은 HashRouter(`/#/...`)라서 새로고침해도 nginx가 항상 `index.html`을 돌려주므로 서버 fallback 설정이 필요 없다.
+- 배포 주소에서 로그인, 로그아웃, 새로고침 후 데이터 유지, 초대 링크 참여, 비멤버 접근 거절을 직접 확인했다.
