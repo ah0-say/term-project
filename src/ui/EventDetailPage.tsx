@@ -187,6 +187,7 @@ export default function EventDetailPage() {
         members={members.map((m) => ({ uid: m.uid, displayName: m.displayName }))}
         isOwner={isOwner}
         editable={state.isEditable}
+        showLockedNotice={!state.isArchived}
         history={commandHistory}
         onRoundsLoaded={setRounds}
       />

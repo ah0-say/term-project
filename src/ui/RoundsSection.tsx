@@ -30,6 +30,8 @@ type Props = {
   isOwner: boolean
   // 이벤트가 open일 때만 차수와 지출을 추가하거나 취소할 수 있다.
   editable: boolean
+  // 수정할 수 없을 때 "정산이 시작되어…" 안내를 보일지. 완료된 이벤트는 상세 화면이 따로 안내한다.
+  showLockedNotice?: boolean
   /** 이벤트의 Command 이력. 지출 추가와 취소를 쌓고 되돌린다. */
   history: CommandHistory
   /** 차수와 지출을 읽을 때마다 알린다. 정산 시작 영역이 시작 조건을 묻는 데 쓴다. */
@@ -46,7 +48,15 @@ function won(amount: number): string {
   return `${amount.toLocaleString('ko-KR')}원`
 }
 
-export default function RoundsSection({ eid, members, isOwner, editable, history, onRoundsLoaded }: Props) {
+export default function RoundsSection({
+  eid,
+  members,
+  isOwner,
+  editable,
+  showLockedNotice = true,
+  history,
+  onRoundsLoaded,
+}: Props) {
   const myUid = auth.currentUser?.uid ?? ''
   const nameOf = (uid: string) => members.find((m) => m.uid === uid)?.displayName ?? '알 수 없음'
 
@@ -449,7 +459,7 @@ export default function RoundsSection({ eid, members, isOwner, editable, history
               </button>
             </form>
           ) : (
-            <p className="muted">정산이 시작되어 차수와 지출을 수정할 수 없습니다.</p>
+            showLockedNotice && <p className="muted">정산이 시작되어 차수와 지출을 수정할 수 없습니다.</p>
           )}
         </>
       )}
