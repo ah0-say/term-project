@@ -20,7 +20,7 @@ shares는 균등분할이어도 계산 결과를 저장한다. 저장 시 shares
 
 ## 3. 계산 규칙
 1. 균등분할: 금액÷인원의 몫을 모두에게 주고, 나머지 r원은 참여자 목록 앞 r명에게 1원씩 더한다. 분담 합계는 총액과 같다. 예: 10000÷3은 3334, 3333, 3333.
-2. 직접입력분할: shares 합계가 총액과 다르면 저장을 거부한다.
+2. 직접입력분할: shares 합계가 총액과 다르면 저장을 거부한다. 금액 상한: 지출 한 건의 amount는 10,000,000원 이하여야 한다(균등분할 포함). 도메인 검사(`MAX_EXPENSE_AMOUNT`)와 Rules의 expenses 생성 조건이 같은 값을 쓴다.
 3. 기본 정산(쌍별 상계): status가 active인 지출만 대상이다. 결제자가 아닌 참여자는 결제자에게 자기 분담액만큼 채무가 생긴다. 결제자 본인 분담액은 채무가 아니다. 이벤트 전체에서 같은 두 사람의 양방향 금액을 합산하고 차액 방향으로 1건만 만든다. 차액이 0이면 항목을 만들지 않는다.
 4. 옵션 "송금 횟수 줄이기"(settlementMode가 reduced): 사람별 순잔액(받을 돈에서 보낼 돈을 뺀 값)을 구하고, 채권자와 채무자를 그리디로 매칭한다. 순잔액 큰 순으로 정렬하고 동률은 uid 사전순으로 한다. 최대 n-1건이며 최소 횟수를 보장하지 않는 근사 방식이다. 보고서에서는 "최소화"가 아니라 "횟수 줄이기(근사)"라고 쓴다. SettlementStrategy로 교체한다.
 5. 결과 정렬은 (fromUid, toUid) 순으로 고정해 테스트가 결정적이도록 한다.
@@ -37,6 +37,7 @@ shares는 균등분할이어도 계산 결과를 저장한다. 저장 시 shares
 - events 문서를 status settling, settlementMode, pendingCount n으로 갱신한다. n은 만들 transfers 건수다.
 - transfers n건을 만든다. 이후 차수와 지출은 수정할 수 없다.
 - n이 0이면 송금이 필요 없으므로 바로 status settled, pendingCount 0으로 갱신한다.
+- 정산 시작 조건: 멤버가 2명 이상이고 active 지출이 1건 이상이어야 한다. 화면은 조건이 안 되면 버튼을 막고 이유를 보여 주며, SettlementService(Facade)도 같은 조건으로 거부한다. Rules로는 검사하지 않는다(5절 한계).
 - open→settled 직행은 송금 0건일 때만 허용한다. 이 경우 transfers는 만들지 않고 pendingCount는 0이어야 한다. 송금이 1건 이상이면 반드시 settling을 거친다. 도메인 함수 canTransitionEvent는 open→settled를 거부하고, 이 직행은 startSettlement가 0건일 때만 결과로 돌려준다.
 
 송금 확인(받는 사람, runTransaction):
@@ -51,7 +52,7 @@ shares는 균등분할이어도 계산 결과를 저장한다. 저장 시 shares
 | events | 멤버 | 생성: ownerId가 본인이고 status open, pendingCount 0. 정산 시작: 방장만. 송금 확인에 따른 갱신: 아래 참고 |
 | members | 멤버 | 생성: 본인 uid이고, (role member이며 inviteCode가 이벤트 값과 일치) 또는 (이벤트 생성 batch에서 방장 본인 문서). 수정: 본인 displayName만 |
 | rounds | 멤버 | 생성: 멤버, event open, createdBy 본인. 수정: 작성자 또는 방장, event open |
-| expenses | 멤버 | 생성: 멤버, event open, createdBy 본인. 수정 및 수정, cancelled 전환 및 active 복구: 작성자 또는 방장, event open. 삭제는 항상 거절 |
+| expenses | 멤버 | 생성: 멤버, event open, createdBy 본인, amount 10,000,000 이하. 수정 및 수정, cancelled 전환 및 active 복구: 작성자 또는 방장, event open. 삭제는 항상 거절 |
 | transfers | 멤버 | 생성: 방장만, 이벤트가 open에서 settling으로 바뀌는 batch 안에서만. sent: fromUid 본인, pending에서 sent로, 변경 필드는 status와 sentAt만. confirmed: toUid 본인, sent에서 confirmed로, 변경 필드는 status와 confirmedAt만 |
 
 세부 규칙:
@@ -62,7 +63,7 @@ shares는 균등분할이어도 계산 결과를 저장한다. 저장 시 shares
 - 송금 확인에 따른 events 갱신(방장 아님)은 다음을 모두 만족할 때만 허용한다: 변경 필드가 pendingCount, status, settledAt, lastConfirmedTransferId뿐이다. 이전 status가 settling이다. pendingCount가 정확히 1 줄었다. 줄인 결과가 0이면 status가 settled이고 아니면 settling이다. lastConfirmedTransferId가 가리키는 transfer가 같은 batch에서 sent에서 confirmed로 바뀌고 그 toUid가 요청자다(get과 getAfter 사용).
 - transfers의 confirmed 규칙에서도 getAfter로 events의 pendingCount가 1 줄었고 lastConfirmedTransferId가 해당 tid인지 확인한다. 두 문서가 서로를 확인하는 구조다.
 - 구현 난항 시 대안: events를 settled로 바꾸는 권한을 방장으로 한정하고 한계로 기재한다. 이 경우에도 비멤버와 타인 접근 거절 검증은 그대로 유지한다.
-- 한계(보고서 기재): Rules는 방장이 계산한 transfers 금액이 올바른지, 만든 건수가 pendingCount와 같은지 검증할 수 없다. 정산 시작을 방장 전용으로 제한해 신뢰 범위를 좁힌다. 또한 방장이 송금 0건이라고 주장하며 transfers 없이 open→settled로 직행하는 것을 막을 수 없다.
+- 한계(보고서 기재): Rules는 방장이 계산한 transfers 금액이 올바른지, 만든 건수가 pendingCount와 같은지 검증할 수 없다. 정산 시작을 방장 전용으로 제한해 신뢰 범위를 좁힌다. 또한 방장이 송금 0건이라고 주장하며 transfers 없이 open→settled로 직행하는 것을 막을 수 없다. 정산 시작 조건(멤버 2명 이상, active 지출 1건 이상)은 화면과 서비스 계층의 방어이며, 앱을 거치지 않은 직접 쓰기는 막지 못한다.
 
 ## 6. 디자인 패턴 (10종, 필수 8종 이상)
 같은 패턴을 여러 곳에 써도 1종으로 센다. 파일 분리나 라이브러리 사용만으로는 인정되지 않으므로 참여 요소와 협력이 코드에서 보여야 한다. 코드에는 `// [Pattern: 이름] 역할` 주석으로 참여 요소를 표시한다.
