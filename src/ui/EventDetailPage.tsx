@@ -178,6 +178,7 @@ export default function EventDetailPage() {
           <button type="button" className="secondary" onClick={handleCopy}>
             링크 복사
           </button>
+          <p className="hint">이 링크를 받은 사람이 로그인한 뒤 "참여하기"를 누르면 멤버가 됩니다.</p>
           {copyMessage && <p className="muted">{copyMessage}</p>}
         </section>
       )}

@@ -140,7 +140,9 @@ export default function EventListPage({ displayName }: Props) {
       <ul className="event-list">
         {list.map((ev) => (
           <li key={ev.id}>
-            <Link to={`/events/${ev.id}`}>{ev.name}</Link>
+            <Link to={`/events/${ev.id}`} title={ev.name}>
+              {ev.name}
+            </Link>
             <span className={`badge badge-${ev.status}`}>{STATUS_LABEL[ev.status]}</span>
             <span className="muted"> · {ev.isOwner ? '방장' : '멤버'}</span>
           </li>
@@ -151,12 +153,24 @@ export default function EventListPage({ displayName }: Props) {
 
   return (
     <main className="card">
+      <div className="top-bar">
+        <span className="muted">{name ? `${name}님 환영합니다.` : '환영합니다.'}</span>
+        <button type="button" className="link" onClick={handleSignOut} disabled={signingOut}>
+          로그아웃
+        </button>
+      </div>
+      {signOutError && (
+        <p className="error" role="alert">
+          {signOutError}
+        </p>
+      )}
       <h1>이벤트 목록</h1>
-      <p>{name ? `${name}님 환영합니다.` : '환영합니다.'}</p>
 
+      <section>
+      <h2>새 이벤트</h2>
       <form onSubmit={handleCreate} noValidate>
         <label>
-          새 이벤트 이름
+          이벤트 이름
           <input
             type="text"
             value={newName}
@@ -174,6 +188,7 @@ export default function EventListPage({ displayName }: Props) {
           {creating ? '만드는 중…' : '이벤트 만들기'}
         </button>
       </form>
+      </section>
 
       <section>
         <h2>진행 중</h2>
@@ -200,14 +215,6 @@ export default function EventListPage({ displayName }: Props) {
         </section>
       )}
 
-      {signOutError && (
-        <p className="error" role="alert">
-          {signOutError}
-        </p>
-      )}
-      <button type="button" className="link" onClick={handleSignOut} disabled={signingOut}>
-        로그아웃
-      </button>
     </main>
   )
 }

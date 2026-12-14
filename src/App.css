@@ -238,6 +238,18 @@
   margin-top: 2px;
 }
 
+/* 목록 화면 맨 위: 인사말과 로그아웃 */
+.card .top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.card .top-bar button.link {
+  margin-top: 0;
+  font-size: 13px;
+}
+
 /* 입력칸 아래 작은 안내 */
 .card .hint {
   font-size: 12px;
