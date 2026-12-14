@@ -26,6 +26,7 @@ dist-ssr
 # 환경변수와 비밀키
 .env
 .env.*
+!.env.example
 *firebase-adminsdk*.json
 serviceAccount*.json
 
