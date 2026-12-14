@@ -69,9 +69,7 @@ export default function StartSettlementSection({ eid, rounds, memberCount }: Pro
         </>
       ) : (
         <div>
-          <p>
-            정산을 시작하면 더 이상 차수와 지출을 수정할 수 없고, 되돌릴 수 없습니다. 시작할까요?
-          </p>
+          <p>정산을 시작하면 차수와 지출을 고칠 수 없습니다.</p>
           <fieldset disabled={starting}>
             <legend>정산 방식</legend>
             {settlementService.settlementModes.map((m) => (
@@ -87,7 +85,7 @@ export default function StartSettlementSection({ eid, rounds, memberCount }: Pro
             ))}
           </fieldset>
           <button type="button" onClick={() => void handleStart()} disabled={starting}>
-            {starting ? '시작하는 중…' : '정산 시작 확인'}
+            {starting ? '시작하는 중…' : '시작'}
           </button>{' '}
           <button type="button" className="link" onClick={() => setConfirming(false)} disabled={starting}>
             취소
