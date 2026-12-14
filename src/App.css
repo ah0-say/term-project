@@ -11,7 +11,7 @@
   position: relative;
   max-width: 400px;
   margin: 28px auto;
-  padding: 28px 24px 32px;
+  padding: 28px 24px;
   background: var(--paper);
   filter: drop-shadow(0 6px 10px rgba(31, 30, 28, 0.12));
   text-align: left;
@@ -71,6 +71,14 @@
 
 .card h3 {
   font-size: 15px;
+  /* 한글 자모(ㅂㅈㄷ 등)는 글자 윗부분이 높아서, 줄 높이와 위 여백을 두어 잘리지 않게 한다. */
+  line-height: 1.6;
+  padding-top: 2px;
+  overflow: visible;
+}
+
+.card > :last-child {
+  margin-bottom: 0;
 }
 
 .card section {
@@ -111,7 +119,8 @@
 .card input:focus,
 .card select:focus {
   outline: none;
-  box-shadow: 0 1px 0 0 var(--ink);
+  /* 포커스 때 밑줄을 3px로 진하게 */
+  box-shadow: 0 2px 0 0 var(--ink);
 }
 
 .card input[type='checkbox'] {
@@ -164,6 +173,27 @@
   color: var(--ink);
 }
 
+/* 보조 동작(지출 추가 열기, 되돌리기, 링크 복사, 닫기)은 테두리 버튼. 단계를 넘기는 동작만 검은 버튼 */
+.card button.secondary {
+  background: transparent;
+  color: var(--ink);
+}
+
+.card button.secondary:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.card .undo-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.card .undo-row button {
+  font-size: 13px;
+  padding: 4px 10px;
+}
+
 .card button.small {
   padding: 1px 8px;
   margin-left: 8px;
@@ -192,6 +222,55 @@
 
 .muted {
   color: var(--ink-soft);
+  font-size: 13px;
+}
+
+/* 모든 화면 위의 서비스 이름: 영수증 상호명처럼 크게, 가운데 */
+.site-brand {
+  text-align: center;
+  margin: 8px 0 4px;
+}
+
+.site-brand a {
+  color: var(--ink);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-decoration: none;
+}
+
+.site-brand p {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+/* 목록 화면 맨 위: 인사말과 로그아웃 */
+.card .top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.card .top-bar button.link {
+  margin-top: 0;
+  font-size: 13px;
+}
+
+/* 입력칸 아래 작은 안내 */
+.card .hint {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* "계정이 없나요? 회원가입": 동작하는 낱말만 링크로 */
+.card .switch-mode {
+  margin-top: 14px;
+}
+
+.card .switch-mode button.link {
+  margin-top: 0;
+  color: var(--ink);
   font-size: 13px;
 }
 
@@ -251,6 +330,12 @@
   padding: 8px 12px;
 }
 
+.card button.link.select-all {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+
 .round-box legend {
   font-size: 12px;
   color: var(--ink-soft);
@@ -264,10 +349,23 @@
   color: var(--ink);
 }
 
+/* 송금 완료 체크: 체크박스와 글자를 한 줄로, 경고는 그 아래 작게 */
+.transfer-action {
+  margin-top: 6px;
+}
+
+.transfer-action .hint {
+  margin-top: 2px;
+}
+
 /* 취소한 지출은 지우지 않고 빨간 줄로 그어 무효 처리한 영수증 항목처럼 */
 .cancelled {
   color: var(--ink-soft);
-  background: linear-gradient(var(--stamp), var(--stamp)) no-repeat 0 50% / 100% 1px;
+}
+
+/* 취소한 지출은 이름과 금액에만 빨간 줄을 긋고, "취소됨"은 그대로 읽히게 둔다. */
+.cancelled .struck {
+  background: linear-gradient(var(--stamp), var(--stamp)) no-repeat 0 55% / 100% 1px;
 }
 
 /* 상태 배지: 테두리만 있는 도장. 끝난 상태(정산 완료, 받음 확인)는 빨간 도장을 비스듬히 찍는다. */
@@ -347,6 +445,9 @@
 
 .cancelled {
   transition: color 300ms var(--ease);
+}
+
+.cancelled .struck {
   animation: strike 400ms var(--ease) backwards;
 }
 

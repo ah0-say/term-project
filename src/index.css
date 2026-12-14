@@ -1,3 +1,11 @@
+/* 나눔고딕코딩은 자음·모음 낱글자(ㅂ, ㅈ, ㄷ 등)의 윗부분이 잘려 그려진다.
+   낱글자 범위(U+3131-318E)만 시스템 한글 글꼴로 그리고, 나머지 글자는 그대로 나눔고딕코딩을 쓴다. */
+@font-face {
+  font-family: 'Jamo Fallback';
+  src: local('Malgun Gothic'), local('Apple SD Gothic Neo'), local('Noto Sans CJK KR'), local('Noto Sans KR');
+  unicode-range: U+3131-318E;
+}
+
 /* 디자인 토큰: 영수증 콘셉트. 감열지 종이에 검은 잉크, 강조는 빨간 도장 하나만 쓴다. */
 :root {
   --desk: #e6e3dc;
@@ -8,7 +16,7 @@
   --stamp: #c0392b;
   --stamp-soft: #fbeceb;
 
-  --mono: 'Nanum Gothic Coding', D2Coding, 'Noto Sans Mono CJK KR', Consolas, monospace;
+  --mono: 'Jamo Fallback', 'Nanum Gothic Coding', D2Coding, 'Noto Sans Mono CJK KR', Consolas, monospace;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur: 200ms;
 

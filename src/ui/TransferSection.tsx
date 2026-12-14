@@ -147,16 +147,18 @@ export default function TransferSection({ eid, me, members, readOnly = false, hi
               <span key={t.status} className={`badge badge-transfer-${t.status}`}>{TRANSFER_STATUS_LABEL[t.status]}</span>
               {/* [Pattern: State] Client: 어떤 버튼을 보일지는 송금 상태 객체가 답한다. */}
               {!readOnly && transferStateOf(t.status).canMarkSent && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={false}
-                    disabled={busyId !== null}
-                    onChange={() => void handleSent(t)}
-                  />{' '}
-                  송금 완료 {busyId === t.id && '(저장 중…)'}
-                  <span className="muted"> 체크하면 되돌릴 수 없습니다.</span>
-                </label>
+                <div className="transfer-action">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={false}
+                      disabled={busyId !== null}
+                      onChange={() => void handleSent(t)}
+                    />
+                    송금 완료 {busyId === t.id && '(저장 중…)'}
+                  </label>
+                  <p className="hint">체크하면 되돌릴 수 없습니다.</p>
+                </div>
               )}
             </li>
           ))}

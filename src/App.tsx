@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { FirebaseClient } from './data/firebase'
 import LoginPage from './ui/LoginPage'
@@ -44,6 +44,12 @@ function App() {
   const afterLogin = from ? `${from.pathname}${from.search}` : '/'
 
   return (
+    <>
+      {/* 모든 화면 위에 서비스 이름을 둔다. 누르면 이벤트 목록(비로그인이면 로그인)으로 간다. */}
+      <header className="site-brand">
+        <Link to="/">N빵 정산</Link>
+        <p>여러 차수의 모임 지출을 나누고, 송금 확인까지 한 번에</p>
+      </header>
     <Routes>
       <Route
         path="/login"
@@ -81,6 +87,7 @@ function App() {
       />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   )
 }
 

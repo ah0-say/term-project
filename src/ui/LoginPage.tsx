@@ -88,6 +88,7 @@ export default function LoginPage({ onProfileUpdated }: Props) {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               autoComplete="nickname"
+              placeholder="정산표에 보일 이름"
             />
           </label>
         )}
@@ -98,6 +99,7 @@ export default function LoginPage({ onProfileUpdated }: Props) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
+            placeholder="you@example.com"
           />
         </label>
         <label>
@@ -107,7 +109,9 @@ export default function LoginPage({ onProfileUpdated }: Props) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete={isSignup ? 'new-password' : 'current-password'}
+            placeholder={isSignup ? '6자 이상' : '비밀번호'}
           />
+          {isSignup && <span className="hint">비밀번호는 6자 이상이어야 합니다.</span>}
         </label>
         {error && (
           <p className="error" role="alert">
@@ -118,14 +122,12 @@ export default function LoginPage({ onProfileUpdated }: Props) {
           {submitting ? '처리 중…' : isSignup ? '가입하기' : '로그인'}
         </button>
       </form>
-      <button
-        type="button"
-        className="link"
-        onClick={switchMode}
-        disabled={submitting}
-      >
-        {isSignup ? '이미 계정이 있나요? 로그인' : '계정이 없나요? 회원가입'}
-      </button>
+      <p className="muted switch-mode">
+        {isSignup ? '이미 계정이 있나요?' : '계정이 없나요?'}{' '}
+        <button type="button" className="link" onClick={switchMode} disabled={submitting}>
+          {isSignup ? '로그인' : '회원가입'}
+        </button>
+      </p>
     </main>
   )
 }

@@ -30,6 +30,8 @@ type Props = {
   isOwner: boolean
   // 이벤트가 open일 때만 차수와 지출을 추가하거나 취소할 수 있다.
   editable: boolean
+  // 수정할 수 없을 때 "정산이 시작되어…" 안내를 보일지. 완료된 이벤트는 상세 화면이 따로 안내한다.
+  showLockedNotice?: boolean
   /** 이벤트의 Command 이력. 지출 추가와 취소를 쌓고 되돌린다. */
   history: CommandHistory
   /** 차수와 지출을 읽을 때마다 알린다. 정산 시작 영역이 시작 조건을 묻는 데 쓴다. */
@@ -46,7 +48,15 @@ function won(amount: number): string {
   return `${amount.toLocaleString('ko-KR')}원`
 }
 
-export default function RoundsSection({ eid, members, isOwner, editable, history, onRoundsLoaded }: Props) {
+export default function RoundsSection({
+  eid,
+  members,
+  isOwner,
+  editable,
+  showLockedNotice = true,
+  history,
+  onRoundsLoaded,
+}: Props) {
   const myUid = auth.currentUser?.uid ?? ''
   const nameOf = (uid: string) => members.find((m) => m.uid === uid)?.displayName ?? '알 수 없음'
 
@@ -56,7 +66,9 @@ export default function RoundsSection({ eid, members, isOwner, editable, history
 
   // 차수 추가 폼
   const [roundTitle, setRoundTitle] = useState('')
-  const [roundParticipants, setRoundParticipants] = useState<string[]>([])
+  // 기본은 멤버 전원 참여. 빠질 사람만 체크를 해제하므로 "빠진 사람" 목록을 들고 있는다.
+  const [roundExcluded, setRoundExcluded] = useState<string[]>([])
+  const roundParticipants = members.map((m) => m.uid).filter((u) => !roundExcluded.includes(u))
   const [roundError, setRoundError] = useState<string | null>(null)
   const [savingRound, setSavingRound] = useState(false)
 
@@ -100,9 +112,14 @@ export default function RoundsSection({ eid, members, isOwner, editable, history
   }, [load])
 
   function toggleRoundParticipant(uid: string) {
-    setRoundParticipants((prev) =>
+    setRoundExcluded((prev) =>
       prev.includes(uid) ? prev.filter((u) => u !== uid) : [...prev, uid],
     )
+  }
+
+  const allSelected = roundExcluded.length === 0
+  function toggleAllParticipants() {
+    setRoundExcluded(allSelected ? members.map((m) => m.uid) : [])
   }
 
   async function handleAddRound(e: FormEvent) {
@@ -134,7 +151,7 @@ export default function RoundsSection({ eid, members, isOwner, editable, history
         createdBy: myUid,
       })
       setRoundTitle('')
-      setRoundParticipants([])
+      setRoundExcluded([])
       await load()
     } catch (err) {
       console.error(err)
@@ -272,7 +289,7 @@ export default function RoundsSection({ eid, members, isOwner, editable, history
           <p className="error" role="alert">
             {loadError}
           </p>
-          <button type="button" onClick={() => void load()}>
+          <button type="button" className="secondary" onClick={() => void load()}>
             다시 시도
           </button>
         </>
@@ -293,12 +310,6 @@ export default function RoundsSection({ eid, members, isOwner, editable, history
             </p>
           )}
 
-          {editable && undoLabel && (
-            <button type="button" disabled={undoing} onClick={() => void handleUndo()}>
-              {undoing ? '되돌리는 중…' : `되돌리기: ${undoLabel}`}
-            </button>
-          )}
-
           {rounds.map((round) => (
             <div key={round.id} className="round-box">
               <h3>
@@ -314,8 +325,10 @@ export default function RoundsSection({ eid, members, isOwner, editable, history
                 <ul className="event-list">
                   {round.expenses.map((x) => (
                     <li key={x.id} className={x.status === 'cancelled' ? 'cancelled' : ''}>
-                      {x.title} · {won(x.amount)} · 결제 {nameOf(x.payerId)} ·{' '}
-                      {x.splitType === 'equal' ? '균등' : '직접입력'}
+                      <span className="struck">
+                        {x.title} · {won(x.amount)}
+                      </span>{' '}
+                      · 결제 {nameOf(x.payerId)} · {x.splitType === 'equal' ? '균등' : '직접입력'}
                       {x.status === 'cancelled' && <span className="muted"> · 취소됨</span>}
                       {editable &&
                         x.status === 'active' &&
@@ -401,17 +414,30 @@ export default function RoundsSection({ eid, members, isOwner, editable, history
                     <button type="submit" disabled={savingExpense}>
                       {savingExpense ? '저장하는 중…' : '지출 추가'}
                     </button>
-                    <button type="button" onClick={() => setOpenRoundId(null)}>
+                    <button type="button" className="secondary" onClick={() => setOpenRoundId(null)}>
                       닫기
                     </button>
                   </form>
                 ) : (
-                  <button type="button" onClick={() => openExpenseForm(round)}>
-                    지출 추가
+                  <button type="button" className="secondary" onClick={() => openExpenseForm(round)}>
+                    + 지출 추가
                   </button>
                 ))}
             </div>
           ))}
+
+          {editable && undoLabel && (
+            <div className="undo-row">
+              <button
+                type="button"
+                className="secondary"
+                disabled={undoing}
+                onClick={() => void handleUndo()}
+              >
+                {undoing ? '되돌리는 중…' : `↶ 되돌리기: ${undoLabel}`}
+              </button>
+            </div>
+          )}
 
           {editable ? (
             <form onSubmit={(e) => void handleAddRound(e)} noValidate className="round-box">
@@ -428,6 +454,9 @@ export default function RoundsSection({ eid, members, isOwner, editable, history
               </label>
               <fieldset>
                 <legend>참여자</legend>
+                <button type="button" className="link select-all" onClick={toggleAllParticipants}>
+                  {allSelected ? '모두 해제' : '모두 선택'}
+                </button>
                 {members.map((m) => (
                   <label key={m.uid} className="check">
                     <input
@@ -449,7 +478,7 @@ export default function RoundsSection({ eid, members, isOwner, editable, history
               </button>
             </form>
           ) : (
-            <p className="muted">정산이 시작되어 차수와 지출을 수정할 수 없습니다.</p>
+            showLockedNotice && <p className="muted">정산이 시작되어 차수와 지출을 수정할 수 없습니다.</p>
           )}
         </>
       )}

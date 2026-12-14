@@ -155,7 +155,7 @@ export default function EventDetailPage() {
       <h1>{event.name}</h1>
       <p>
         <span className={`badge badge-${event.status}`}>{STATUS_LABEL[event.status]}</span>
-        {isOwner && <span className="muted"> · 내가 방장</span>}
+        <span className="muted"> · 내 역할: {isOwner ? '방장' : '멤버'}</span>
       </p>
 
       <section>
@@ -164,7 +164,7 @@ export default function EventDetailPage() {
           {members.map((m) => (
             <li key={m.uid}>
               {m.displayName}
-              {m.role === 'owner' && <span className="muted"> · 방장</span>}
+              <span className="muted"> · {m.role === 'owner' ? '방장' : '멤버'}</span>
               {m.uid === auth.currentUser?.uid && <span className="muted"> · 나</span>}
             </li>
           ))}
@@ -175,9 +175,10 @@ export default function EventDetailPage() {
         <section>
           <h2>초대 링크</h2>
           <input type="text" value={inviteLink} readOnly onFocus={(e) => e.target.select()} />
-          <button type="button" onClick={handleCopy}>
+          <button type="button" className="secondary" onClick={handleCopy}>
             링크 복사
           </button>
+          <p className="hint">이 링크를 받은 사람이 로그인한 뒤 "참여하기"를 누르면 멤버가 됩니다.</p>
           {copyMessage && <p className="muted">{copyMessage}</p>}
         </section>
       )}
@@ -187,6 +188,7 @@ export default function EventDetailPage() {
         members={members.map((m) => ({ uid: m.uid, displayName: m.displayName }))}
         isOwner={isOwner}
         editable={state.isEditable}
+        showLockedNotice={!state.isArchived}
         history={commandHistory}
         onRoundsLoaded={setRounds}
       />
