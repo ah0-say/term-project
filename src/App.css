@@ -311,6 +311,12 @@
   padding: 8px 12px;
 }
 
+.card button.link.select-all {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+
 .round-box legend {
   font-size: 12px;
   color: var(--ink-soft);

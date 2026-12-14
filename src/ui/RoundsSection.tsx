@@ -66,7 +66,9 @@ export default function RoundsSection({
 
   // 차수 추가 폼
   const [roundTitle, setRoundTitle] = useState('')
-  const [roundParticipants, setRoundParticipants] = useState<string[]>([])
+  // 기본은 멤버 전원 참여. 빠질 사람만 체크를 해제하므로 "빠진 사람" 목록을 들고 있는다.
+  const [roundExcluded, setRoundExcluded] = useState<string[]>([])
+  const roundParticipants = members.map((m) => m.uid).filter((u) => !roundExcluded.includes(u))
   const [roundError, setRoundError] = useState<string | null>(null)
   const [savingRound, setSavingRound] = useState(false)
 
@@ -110,9 +112,14 @@ export default function RoundsSection({
   }, [load])
 
   function toggleRoundParticipant(uid: string) {
-    setRoundParticipants((prev) =>
+    setRoundExcluded((prev) =>
       prev.includes(uid) ? prev.filter((u) => u !== uid) : [...prev, uid],
     )
+  }
+
+  const allSelected = roundExcluded.length === 0
+  function toggleAllParticipants() {
+    setRoundExcluded(allSelected ? members.map((m) => m.uid) : [])
   }
 
   async function handleAddRound(e: FormEvent) {
@@ -144,7 +151,7 @@ export default function RoundsSection({
         createdBy: myUid,
       })
       setRoundTitle('')
-      setRoundParticipants([])
+      setRoundExcluded([])
       await load()
     } catch (err) {
       console.error(err)
@@ -445,6 +452,9 @@ export default function RoundsSection({
               </label>
               <fieldset>
                 <legend>참여자</legend>
+                <button type="button" className="link select-all" onClick={toggleAllParticipants}>
+                  {allSelected ? '모두 해제' : '모두 선택'}
+                </button>
                 {members.map((m) => (
                   <label key={m.uid} className="check">
                     <input
