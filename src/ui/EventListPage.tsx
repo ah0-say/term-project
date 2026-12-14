@@ -142,7 +142,7 @@ export default function EventListPage({ displayName }: Props) {
           <li key={ev.id}>
             <Link to={`/events/${ev.id}`}>{ev.name}</Link>
             <span className={`badge badge-${ev.status}`}>{STATUS_LABEL[ev.status]}</span>
-            {ev.isOwner && <span className="muted"> · 방장</span>}
+            <span className="muted"> · {ev.isOwner ? '방장' : '멤버'}</span>
           </li>
         ))}
       </ul>
