@@ -175,7 +175,7 @@ export default function EventDetailPage() {
         <section>
           <h2>초대 링크</h2>
           <input type="text" value={inviteLink} readOnly onFocus={(e) => e.target.select()} />
-          <button type="button" onClick={handleCopy}>
+          <button type="button" className="secondary" onClick={handleCopy}>
             링크 복사
           </button>
           {copyMessage && <p className="muted">{copyMessage}</p>}

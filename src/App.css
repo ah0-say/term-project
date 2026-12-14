@@ -164,6 +164,27 @@
   color: var(--ink);
 }
 
+/* 보조 동작(지출 추가 열기, 되돌리기, 링크 복사, 닫기)은 테두리 버튼. 단계를 넘기는 동작만 검은 버튼 */
+.card button.secondary {
+  background: transparent;
+  color: var(--ink);
+}
+
+.card button.secondary:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.card .undo-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.card .undo-row button {
+  font-size: 13px;
+  padding: 4px 10px;
+}
+
 .card button.small {
   padding: 1px 8px;
   margin-left: 8px;

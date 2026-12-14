@@ -282,7 +282,7 @@ export default function RoundsSection({
           <p className="error" role="alert">
             {loadError}
           </p>
-          <button type="button" onClick={() => void load()}>
+          <button type="button" className="secondary" onClick={() => void load()}>
             다시 시도
           </button>
         </>
@@ -301,12 +301,6 @@ export default function RoundsSection({
             <p className="error" role="alert">
               {actionError}
             </p>
-          )}
-
-          {editable && undoLabel && (
-            <button type="button" disabled={undoing} onClick={() => void handleUndo()}>
-              {undoing ? '되돌리는 중…' : `되돌리기: ${undoLabel}`}
-            </button>
           )}
 
           {rounds.map((round) => (
@@ -411,17 +405,30 @@ export default function RoundsSection({
                     <button type="submit" disabled={savingExpense}>
                       {savingExpense ? '저장하는 중…' : '지출 추가'}
                     </button>
-                    <button type="button" onClick={() => setOpenRoundId(null)}>
+                    <button type="button" className="secondary" onClick={() => setOpenRoundId(null)}>
                       닫기
                     </button>
                   </form>
                 ) : (
-                  <button type="button" onClick={() => openExpenseForm(round)}>
-                    지출 추가
+                  <button type="button" className="secondary" onClick={() => openExpenseForm(round)}>
+                    + 지출 추가
                   </button>
                 ))}
             </div>
           ))}
+
+          {editable && undoLabel && (
+            <div className="undo-row">
+              <button
+                type="button"
+                className="secondary"
+                disabled={undoing}
+                onClick={() => void handleUndo()}
+              >
+                {undoing ? '되돌리는 중…' : `↶ 되돌리기: ${undoLabel}`}
+              </button>
+            </div>
+          )}
 
           {editable ? (
             <form onSubmit={(e) => void handleAddRound(e)} noValidate className="round-box">
