@@ -73,6 +73,26 @@ describe('멤버', () => {
     )
   })
 
+  it('[멤버] 금액 상한(10,000,000원)과 같은 지출 생성 → 허용', async () => {
+    await assertSucceeds(
+      setDoc(expenseRef(dbAs(MEMBER), 'x-new'), {
+        ...validExpense(MEMBER, serverTimestamp()),
+        amount: 10_000_000,
+        shares: { [OWNER]: 5_000_000, [MEMBER]: 5_000_000 },
+      }),
+    )
+  })
+
+  it('[멤버] 금액 상한을 넘는 지출(10,000,001원) 생성 → 거절', async () => {
+    await assertFails(
+      setDoc(expenseRef(dbAs(MEMBER), 'x-new'), {
+        ...validExpense(MEMBER, serverTimestamp()),
+        amount: 10_000_001,
+        shares: { [OWNER]: 5_000_001, [MEMBER]: 5_000_000 },
+      }),
+    )
+  })
+
   it('[멤버] createdAt이 서버 시간이 아닌 지출 생성 → 거절', async () => {
     await assertFails(setDoc(expenseRef(dbAs(MEMBER), 'x-new'), validExpense(MEMBER, Timestamp.now())))
   })

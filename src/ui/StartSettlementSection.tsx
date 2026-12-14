@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { RoundWithExpenses } from '../domain/repositories'
 import type { SettlementMode } from '../domain/types'
 import { settlementService } from '../services/services'
 import { SettlementInputError } from '../services/settlementService'
@@ -17,9 +18,15 @@ function errorCode(err: unknown): string {
 
 type Props = {
   eid: string
+  /** 차수 영역이 읽은 차수와 지출. 아직 읽지 않았으면 null. */
+  rounds: RoundWithExpenses[] | null
+  memberCount: number
 }
 
-export default function StartSettlementSection({ eid }: Props) {
+export default function StartSettlementSection({ eid, rounds, memberCount }: Props) {
+  // [Pattern: Facade] Client: 시작 조건도 창구에 묻는다. startSettlement가 같은 규칙으로 한 번 더 거부한다.
+  const blocker = rounds === null ? null : settlementService.startBlocker(rounds, memberCount)
+  const canStart = rounds !== null && blocker === null
   const [confirming, setConfirming] = useState(false)
   // 폼에는 고른 정산 방식 값(settlementMode)만 둔다.
   const [mode, setMode] = useState<SettlementMode>(settlementService.settlementModes[0])
@@ -53,15 +60,16 @@ export default function StartSettlementSection({ eid }: Props) {
   return (
     <section>
       <h2>정산</h2>
-      {!confirming ? (
-        <button type="button" onClick={() => setConfirming(true)}>
-          정산 시작
-        </button>
+      {!confirming || !canStart ? (
+        <>
+          <button type="button" onClick={() => setConfirming(true)} disabled={!canStart}>
+            정산 시작
+          </button>
+          {blocker && <p className="muted">{blocker}</p>}
+        </>
       ) : (
         <div>
-          <p>
-            정산을 시작하면 더 이상 차수와 지출을 수정할 수 없고, 되돌릴 수 없습니다. 시작할까요?
-          </p>
+          <p>정산을 시작하면 차수와 지출을 고칠 수 없습니다.</p>
           <fieldset disabled={starting}>
             <legend>정산 방식</legend>
             {settlementService.settlementModes.map((m) => (
@@ -77,7 +85,7 @@ export default function StartSettlementSection({ eid }: Props) {
             ))}
           </fieldset>
           <button type="button" onClick={() => void handleStart()} disabled={starting}>
-            {starting ? '시작하는 중…' : '정산 시작 확인'}
+            {starting ? '시작하는 중…' : '시작'}
           </button>{' '}
           <button type="button" className="link" onClick={() => setConfirming(false)} disabled={starting}>
             취소

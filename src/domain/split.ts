@@ -1,5 +1,8 @@
 import type { Shares } from './types'
 
+/** 지출 한 건의 금액 상한(원). firestore.rules의 expenses 생성 조건도 같은 값을 쓴다. */
+export const MAX_EXPENSE_AMOUNT = 10_000_000
+
 function assertAmount(amount: number): void {
   if (!Number.isSafeInteger(amount) || amount < 0) {
     throw new Error('금액은 0 이상의 정수(원)여야 합니다.')
@@ -67,7 +70,7 @@ export function validateShareKeys(
 
 /**
  * 지출 저장 전 shares 검사. 균등분할과 직접입력 모두에 쓴다.
- * 총액은 1 이상의 정수, 키는 차수 참여자의 부분집합, 분담액 합계는 amount와 같아야 한다.
+ * 총액은 1 이상 MAX_EXPENSE_AMOUNT 이하의 정수, 키는 차수 참여자의 부분집합, 분담액 합계는 amount와 같아야 한다.
  */
 export function validateExpenseShares(
   amount: number,
@@ -76,6 +79,9 @@ export function validateExpenseShares(
 ): SharesValidation {
   if (!Number.isSafeInteger(amount) || amount < 1) {
     return { ok: false, reason: '지출 금액은 1원 이상의 정수여야 합니다.' }
+  }
+  if (amount > MAX_EXPENSE_AMOUNT) {
+    return { ok: false, reason: '금액이 너무 큽니다. 다시 확인해 주세요.' }
   }
   const keys = validateShareKeys(shares, participantIds)
   if (!keys.ok) return keys
