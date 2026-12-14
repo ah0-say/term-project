@@ -294,6 +294,15 @@
   color: var(--ink);
 }
 
+/* 송금 완료 체크: 체크박스와 글자를 한 줄로, 경고는 그 아래 작게 */
+.transfer-action {
+  margin-top: 6px;
+}
+
+.transfer-action .hint {
+  margin-top: 2px;
+}
+
 /* 취소한 지출은 지우지 않고 빨간 줄로 그어 무효 처리한 영수증 항목처럼 */
 .cancelled {
   color: var(--ink-soft);
