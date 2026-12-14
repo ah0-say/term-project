@@ -195,6 +195,36 @@
   font-size: 13px;
 }
 
+/* 로그인 화면: 서비스 이름과 한 줄 소개 */
+.card .brand {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+}
+
+.card .brand-intro {
+  text-align: center;
+  margin-top: 2px;
+}
+
+/* 입력칸 아래 작은 안내 */
+.card .hint {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* "계정이 없나요? 회원가입": 동작하는 낱말만 링크로 */
+.card .switch-mode {
+  margin-top: 14px;
+}
+
+.card .switch-mode button.link {
+  margin-top: 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+
 /* 목록과 차수: 줄마다 점선, 금액은 굵게 */
 .event-list {
   list-style: none;
