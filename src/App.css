@@ -225,17 +225,24 @@
   font-size: 13px;
 }
 
-/* 로그인 화면: 서비스 이름과 한 줄 소개 */
-.card .brand {
+/* 모든 화면 위의 서비스 이름: 영수증 상호명처럼 크게, 가운데 */
+.site-brand {
   text-align: center;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.3em;
+  margin: 8px 0 4px;
 }
 
-.card .brand-intro {
-  text-align: center;
+.site-brand a {
+  color: var(--ink);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-decoration: none;
+}
+
+.site-brand p {
   margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink-soft);
 }
 
 /* 목록 화면 맨 위: 인사말과 로그아웃 */

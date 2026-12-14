@@ -78,8 +78,6 @@ export default function LoginPage({ onProfileUpdated }: Props) {
 
   return (
     <main className="card">
-      <p className="brand">N빵 정산</p>
-      <p className="muted brand-intro">여러 차수의 모임 지출을 나누고, 송금 확인까지 한 번에</p>
       <h1>{isSignup ? '회원가입' : '로그인'}</h1>
       <form onSubmit={handleSubmit} noValidate>
         {isSignup && (
