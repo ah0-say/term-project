@@ -199,10 +199,12 @@ service cloud.firestore {
           allow read: if isMember(eid);
 
           // 생성: 멤버, event open, createdBy 본인, status active로 시작.
+          // 금액 상한은 src/domain/split.ts의 MAX_EXPENSE_AMOUNT와 같은 값이다.
           allow create: if isMember(eid)
             && isEventOpen(eid)
             && request.resource.data.createdBy == request.auth.uid
             && request.resource.data.status == 'active'
+            && request.resource.data.amount <= 10000000
             && request.resource.data.createdAt == request.time
             && validExpense(eid, rid, request.resource.data);
 
