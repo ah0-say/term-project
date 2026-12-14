@@ -11,7 +11,7 @@
   position: relative;
   max-width: 400px;
   margin: 28px auto;
-  padding: 28px 24px 32px;
+  padding: 28px 24px;
   background: var(--paper);
   filter: drop-shadow(0 6px 10px rgba(31, 30, 28, 0.12));
   text-align: left;
@@ -71,6 +71,14 @@
 
 .card h3 {
   font-size: 15px;
+  /* 한글 자모(ㅂㅈㄷ 등)는 글자 윗부분이 높아서, 줄 높이와 위 여백을 두어 잘리지 않게 한다. */
+  line-height: 1.6;
+  padding-top: 2px;
+  overflow: visible;
+}
+
+.card > :last-child {
+  margin-bottom: 0;
 }
 
 .card section {
@@ -111,7 +119,8 @@
 .card input:focus,
 .card select:focus {
   outline: none;
-  box-shadow: 0 1px 0 0 var(--ink);
+  /* 포커스 때 밑줄을 3px로 진하게 */
+  box-shadow: 0 2px 0 0 var(--ink);
 }
 
 .card input[type='checkbox'] {
