@@ -325,8 +325,10 @@ export default function RoundsSection({
                 <ul className="event-list">
                   {round.expenses.map((x) => (
                     <li key={x.id} className={x.status === 'cancelled' ? 'cancelled' : ''}>
-                      {x.title} · {won(x.amount)} · 결제 {nameOf(x.payerId)} ·{' '}
-                      {x.splitType === 'equal' ? '균등' : '직접입력'}
+                      <span className="struck">
+                        {x.title} · {won(x.amount)}
+                      </span>{' '}
+                      · 결제 {nameOf(x.payerId)} · {x.splitType === 'equal' ? '균등' : '직접입력'}
                       {x.status === 'cancelled' && <span className="muted"> · 취소됨</span>}
                       {editable &&
                         x.status === 'active' &&
