@@ -451,7 +451,7 @@ describe('저장소 협력: 화면 흐름 전체', () => {
     await add('2차 카페', 2, ['A', 'B', 'C'], 'B', 15000, { A: 5000, B: 5000, C: 5000 })
     await add('3차', 3, ['A', 'B'], 'A', 20000, { A: 10000, B: 10000 })
 
-    const service = new SettlementService({ rounds, events, strategies: strategyFactory })
+    const service = new SettlementService({ rounds, members, events, strategies: strategyFactory })
     await service.startSettlement(eid, 'reduced')
 
     expect((await transfers.listByEvent(eid)).map((t) => `${t.fromUid}→${t.toUid} ${t.amount} ${t.status}`)).toEqual([

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { FirebaseClient } from '../data/firebase'
 import { eventRepository, memberRepository } from '../data/repositories'
 import { CommandHistory } from '../domain/commands'
+import type { RoundWithExpenses } from '../domain/repositories'
 import { eventStateOf } from '../domain/states'
 import type { EventStatus, MemberInfo } from '../domain/types'
 import { SnapshotStore } from '../store/store'
@@ -48,6 +49,8 @@ export default function EventDetailPage() {
   const eventState = useStore(eventStore)
 
   const [members, setMembers] = useState<MemberInfo[]>([])
+  // 차수 영역이 읽은 차수와 지출. 읽기 전에는 null이라 정산 시작 버튼을 막아 둔다.
+  const [rounds, setRounds] = useState<RoundWithExpenses[] | null>(null)
   const [membersLoading, setMembersLoading] = useState(true)
   const [membersError, setMembersError] = useState<string | null>(null)
   const [copyMessage, setCopyMessage] = useState<string | null>(null)
@@ -185,10 +188,11 @@ export default function EventDetailPage() {
         isOwner={isOwner}
         editable={state.isEditable}
         history={commandHistory}
+        onRoundsLoaded={setRounds}
       />
 
       {isOwner && state.canStartSettlement && (
-        <StartSettlementSection eid={eid} />
+        <StartSettlementSection eid={eid} rounds={rounds} memberCount={members.length} />
       )}
 
       {state.isArchived && (

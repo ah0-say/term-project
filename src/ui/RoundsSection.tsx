@@ -32,6 +32,8 @@ type Props = {
   editable: boolean
   /** 이벤트의 Command 이력. 지출 추가와 취소를 쌓고 되돌린다. */
   history: CommandHistory
+  /** 차수와 지출을 읽을 때마다 알린다. 정산 시작 영역이 시작 조건을 묻는 데 쓴다. */
+  onRoundsLoaded: (rounds: RoundWithExpenses[]) => void
 }
 
 type Round = RoundWithExpenses
@@ -44,7 +46,7 @@ function won(amount: number): string {
   return `${amount.toLocaleString('ko-KR')}원`
 }
 
-export default function RoundsSection({ eid, members, isOwner, editable, history }: Props) {
+export default function RoundsSection({ eid, members, isOwner, editable, history, onRoundsLoaded }: Props) {
   const myUid = auth.currentUser?.uid ?? ''
   const nameOf = (uid: string) => members.find((m) => m.uid === uid)?.displayName ?? '알 수 없음'
 
@@ -82,14 +84,16 @@ export default function RoundsSection({ eid, members, isOwner, editable, history
     setLoadError(null)
     try {
       // [Pattern: Repository] Client: 저장소 인터페이스로만 읽고 쓴다. Firestore 경로와 쿼리는 모른다.
-      setRounds(await roundRepository.listWithExpenses(eid))
+      const list = await roundRepository.listWithExpenses(eid)
+      setRounds(list)
+      onRoundsLoaded(list)
     } catch (err) {
       console.error(err)
       setLoadError('차수와 지출을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')
     } finally {
       setLoading(false)
     }
-  }, [eid])
+  }, [eid, onRoundsLoaded])
 
   useEffect(() => {
     void load()

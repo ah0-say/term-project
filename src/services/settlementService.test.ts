@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { EventRepository, RoundRepository, RoundWithExpenses } from '../domain/repositories'
+import type { EventRepository, MemberRepository, RoundRepository, RoundWithExpenses } from '../domain/repositories'
 import type { SettlementPlan } from '../domain/startSettlementPlan'
 import { planSettlement } from '../domain/startSettlementPlan'
 import { pairwiseSettlement, reducedSettlement } from '../domain/strategies'
@@ -24,8 +24,13 @@ const example1: RoundWithExpenses[] = [
 ]
 
 /** 하위 객체 대역. 불린 순서를 calls에 기록하고, 저장된 계획을 saved에 둔다. */
-function subsystems(rounds: RoundWithExpenses[]) {
+function subsystems(rounds: RoundWithExpenses[], memberIds: string[] = ['A', 'B', 'C']) {
   const calls: string[] = []
+  const memberRepo: MemberRepository = {
+    listByEvent: async () => memberIds.map((uid) => ({ uid, displayName: uid, role: uid === 'A' ? 'owner' : 'member' })),
+    isMember: async () => true,
+    join: async () => {},
+  }
   const saved: SettlementPlan[] = []
   const roundRepo: RoundRepository = {
     listWithExpenses: async (eid) => {
@@ -56,7 +61,7 @@ function subsystems(rounds: RoundWithExpenses[]) {
       return strategyFactory.createSettlement(mode)
     },
   }
-  const service = new SettlementService({ rounds: roundRepo, events: eventRepo, strategies })
+  const service = new SettlementService({ rounds: roundRepo, members: memberRepo, events: eventRepo, strategies })
   return { service, calls, saved, eventRepo, roundRepo }
 }
 
@@ -89,8 +94,10 @@ describe('SettlementService (Facade)', () => {
     expect(subsystems([]).service.settlementModes).toEqual(strategyFactory.settlementModes)
   })
 
-  it('지출이 없으면 송금 0건, settled 계획을 저장한다', async () => {
-    const { service, saved } = subsystems([])
+  it('active 지출이 있어도 송금이 0건이면 settled 계획을 저장한다', async () => {
+    // A가 자기 몫만 결제 → 채무 없음.
+    const rounds = [{ ...example1[0], expenses: [expense('x1', 10000, 'A', { A: 10000 })] }]
+    const { service, saved } = subsystems(rounds)
     await service.startSettlement('e1', 'pairwise')
     expect(saved).toEqual([{ settlementMode: 'pairwise', transfers: [], status: 'settled', pendingCount: 0 }])
   })
@@ -105,7 +112,10 @@ describe('SettlementService (Facade)', () => {
   })
 
   it('취소한 지출은 분담 합계가 달라도 거절하지 않는다(정산에서 빠진다)', async () => {
-    const rounds = [{ ...example1[0], expenses: [expense('x1', 30000, 'A', { A: 1 }, 'cancelled')] }]
+    const rounds = [{
+      ...example1[0],
+      expenses: [expense('x1', 30000, 'A', { A: 1 }, 'cancelled'), expense('x2', 10000, 'A', { A: 10000 })],
+    }]
     const { service, saved } = subsystems(rounds)
     await service.startSettlement('e1', 'pairwise')
     expect(saved[0].transfers).toEqual([])
