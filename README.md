@@ -124,8 +124,47 @@ CI는 push와 pull request마다 두 job을 실행한다.
 
 실행 결과 기록은 [docs/reports/rules-test-result.md](docs/reports/rules-test-result.md)에 있다.
 
-### 알려진 한계
+## 폴더 구조
 
-- `rules-emulator` job은 2026-12-02 GitHub Actions에서 65/65 통과했고, 2026-12-13 로컬(Windows, Java 21)에서도 75/75 통과했다. 자세한 결과는 [docs/reports/rules-test-result.md](docs/reports/rules-test-result.md)에 있다.
-- `npm run lint`는 `set-state-in-effect` 경고가 있지만 경고라서 CI를 실패시키지 않는다.
+| 경로 | 내용 |
+|---|---|
+| `src/domain` | 순수 TypeScript. 타입, 분할과 정산 계산, 전략과 Factory Method, 상태 클래스, Command, Composite, 저장소 인터페이스. firebase를 import하지 않는다 |
+| `src/data` | Firebase 인스턴스(Singleton), Firestore 저장소 구현체(Repository), 문서↔도메인 변환(Adapter) |
+| `src/services` | 정산 서비스 창구(Facade)와 화면이 쓰는 인스턴스 조립 |
+| `src/store` | 직접 만든 Store(Observer)와 React 구독 훅 `useStore` |
+| `src/ui` | 페이지와 화면 컴포넌트(로그인, 이벤트 목록, 이벤트 상세, 초대 참여, 차수·지출, 정산 시작, 송금) |
+| `src/assets` | Vite 템플릿 기본 이미지. 코드에서 참조하지 않는다 |
+| `tests/rules` | Firestore Security Rules 에뮬레이터 테스트 |
+| `docs` | 명세(`SPEC.md`), 패턴 문서(`patterns/`), 테스트 결과 보고(`reports/`) |
 
+## 디자인 패턴
+
+10종을 적용했다. 코드에는 `// [Pattern: 이름] 역할` 주석으로 참여 요소를 표시했다. 각 문서에 변경 전후 코드와 확인 결과가 있다.
+
+| 패턴 | 적용 위치 | 주요 파일 | 문서 |
+|---|---|---|---|
+| Singleton | Firebase 인스턴스 | `src/data/firebase.ts` | [Singleton.md](docs/patterns/Singleton.md) |
+| State | 이벤트와 송금 상태 | `src/domain/states.ts`, `src/domain/status.ts` | [State.md](docs/patterns/State.md) |
+| Repository | Firestore 접근 | `src/domain/repositories.ts`, `src/data/firestoreRepositories.ts`, `src/data/repositories.ts` | [Repository.md](docs/patterns/Repository.md) |
+| Adapter | Firestore 문서와 도메인 객체 변환 | `src/data/adapters.ts` | [Adapter.md](docs/patterns/Adapter.md) |
+| Strategy | 분할(균등, 직접입력)과 정산(쌍별, 횟수 줄이기) | `src/domain/strategies.ts` | [Strategy.md](docs/patterns/Strategy.md) |
+| Factory Method | 분할과 정산 전략 생성 | `src/domain/strategyFactory.ts` | [Factory.md](docs/patterns/Factory.md) |
+| Composite | 이벤트, 차수, 지출의 합계와 분담액 | `src/domain/expenseTree.ts` | [Composite.md](docs/patterns/Composite.md) |
+| Command | 지출 추가·취소(undo 지원), 송금 확인(undo 미지원) | `src/domain/commands.ts` | [Command.md](docs/patterns/Command.md) |
+| Observer | 화면 실시간 갱신 | `src/store/store.ts`, `src/store/useStore.ts` | [Observer.md](docs/patterns/Observer.md) |
+| Facade | 정산 서비스 창구 | `src/services/settlementService.ts`, `src/services/services.ts` | [Facade.md](docs/patterns/Facade.md) |
+
+## 역할 분담과 개발 방식
+
+2인 팀이다. A는 인증, 이벤트, 멤버, Rules, 배포와 Singleton, State, Repository, Adapter를, B는 차수, 지출, 계산 로직, Vitest와 Strategy, Factory, Composite, Command를 맡았다. Observer, Facade와 PR 리뷰는 함께 했다(SPEC 8절).
+
+작업은 이슈 → 브랜치(`feat/…`, `fix/…`, `refactor/…`, `docs/…`) → PR 순서로 진행했다. 계산 로직을 순수 함수와 테스트로 먼저 만들고, 한 컴포넌트에 몰아 구현한 베이스라인(`before-refactor` 태그) 이후 패턴별 PR로 리팩터링했다.
+
+## 알려진 한계
+
+- **차수, 지출, 멤버, 이벤트 목록은 새로고침해야 반영된다.** 실시간 반영은 이벤트 문서와 송금 목록만이다. 다른 멤버가 추가한 차수와 지출은 새로고침 후 보인다.
+- **실제 송금 연동이 없다.** "송금 완료"와 "받았어요"는 사용자가 직접 누르는 표시일 뿐이다.
+- **배포 주소가 http다.** HTTPS가 아니다.
+- **UI 자동 테스트가 없다.** 화면 동작은 배포 주소에서 직접 확인했다. 자동 테스트는 도메인·데이터 단위 테스트와 Rules 테스트뿐이다.
+- **Rules로 검증할 수 없는 것이 있다.** 정산 시작은 방장만 할 수 있게 제한했지만, Rules는 방장이 계산한 송금 금액이 맞는지, 만든 건수가 `pendingCount`와 같은지 확인할 수 없다. 방장이 송금 0건이라고 주장하며 송금 없이 open→settled로 직행하는 것도 막을 수 없다.
+- `npm run lint`는 `set-state-in-effect` 경고가 있다. 경고라서 CI를 실패시키지 않는다.
