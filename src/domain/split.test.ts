@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  MAX_EXPENSE_AMOUNT,
   splitEqual,
   validateCustomShares,
   validateExpenseShares,
@@ -83,6 +84,15 @@ describe('validateShareKeys (shares 키가 차수 참여자의 부분집합인�
 
 describe('validateExpenseShares (지출 저장 전 shares 검사)', () => {
   const round = ['A', 'B', 'C']
+
+  it(`금액 상한: ${MAX_EXPENSE_AMOUNT}원은 허용, 1원이라도 넘으면 거부`, () => {
+    expect(MAX_EXPENSE_AMOUNT).toBe(10_000_000)
+    expect(validateExpenseShares(10_000_000, { A: 5_000_000, B: 5_000_000 }, round)).toEqual({ ok: true })
+    expect(validateExpenseShares(10_000_001, { A: 5_000_001, B: 5_000_000 }, round)).toEqual({
+      ok: false,
+      reason: '금액이 너무 큽니다. 다시 확인해 주세요.',
+    })
+  })
 
   it('키가 참여자의 부분집합이고 합계가 총액과 같으면 통과', () => {
     expect(validateExpenseShares(10000, { A: 6000, C: 4000 }, round)).toEqual({ ok: true })

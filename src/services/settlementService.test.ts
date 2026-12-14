@@ -5,7 +5,13 @@ import { planSettlement } from '../domain/startSettlementPlan'
 import { pairwiseSettlement, reducedSettlement } from '../domain/strategies'
 import { strategyFactory, UnknownStrategyError, type StrategyFactory } from '../domain/strategyFactory'
 import type { ExpenseInfo, SettlementMode } from '../domain/types'
-import { MAX_TRANSFERS, SettlementInputError, SettlementService } from './settlementService'
+import {
+  MAX_TRANSFERS,
+  NO_ACTIVE_EXPENSE,
+  NOT_ENOUGH_MEMBERS,
+  SettlementInputError,
+  SettlementService,
+} from './settlementService'
 
 function expense(id: string, amount: number, payerId: string, shares: Record<string, number>, status: ExpenseInfo['status'] = 'active'): ExpenseInfo {
   return { id, title: id, amount, payerId, splitType: 'equal', shares, status, createdBy: payerId }
@@ -92,6 +98,25 @@ describe('SettlementService (Facade)', () => {
 
   it('settlementModes는 전략 Factory의 목록을 그대로 보여 준다', () => {
     expect(subsystems([]).service.settlementModes).toEqual(strategyFactory.settlementModes)
+  })
+
+  it('startBlocker: 멤버 1명이면 멤버 안내, active 지출이 없으면 지출 안내, 둘 다 갖추면 null', () => {
+    const { service } = subsystems([])
+    const cancelledOnly = [{ ...example1[0], expenses: [expense('x1', 30000, 'A', { A: 30000 }, 'cancelled')] }]
+    expect(service.startBlocker(example1, 1)).toBe(NOT_ENOUGH_MEMBERS)
+    expect(service.startBlocker([], 3)).toBe(NO_ACTIVE_EXPENSE)
+    expect(service.startBlocker(cancelledOnly, 3)).toBe(NO_ACTIVE_EXPENSE)
+    expect(service.startBlocker(example1, 2)).toBeNull()
+  })
+
+  it.each<[string, RoundWithExpenses[], string[], string]>([
+    ['차수가 없음', [], ['A', 'B', 'C'], NO_ACTIVE_EXPENSE],
+    ['취소한 지출만 있음', [{ ...example1[0], expenses: [expense('x1', 30000, 'A', { A: 30000 }, 'cancelled')] }], ['A', 'B', 'C'], NO_ACTIVE_EXPENSE],
+    ['멤버가 방장 1명', example1, ['A'], NOT_ENOUGH_MEMBERS],
+  ])('화면을 거치지 않고 불러도 %s이면 SettlementInputError, 저장하지 않는다', async (_, rounds, memberIds, message) => {
+    const { service, saved } = subsystems(rounds, memberIds)
+    await expect(service.startSettlement('e1', 'pairwise')).rejects.toThrow(new SettlementInputError(message))
+    expect(saved).toEqual([])
   })
 
   it('active 지출이 있어도 송금이 0건이면 settled 계획을 저장한다', async () => {
